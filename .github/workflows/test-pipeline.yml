@@ -1,0 +1,46 @@
+name: Test Pipeline (ERP Self-Hosted)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  test-runner:
+    name: Smoke Test Self-Hosted Runner
+    runs-on: [self-hosted, erp]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show runner environment info
+        run: |
+          echo "=== Runner Info ==="
+          echo "Runner Name : ${{ runner.name }}"
+          echo "Runner OS   : ${{ runner.os }}"
+          echo "Runner Arch : ${{ runner.arch }}"
+          echo "Hostname    : $(hostname)"
+          echo "User        : $(whoami)"
+          echo "Working Dir : $(pwd)"
+          echo "Timestamp   : $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+
+      - name: Check repository files
+        run: |
+          echo "=== Repository Contents ==="
+          ls -la
+
+      - name: Check common tools availability
+        run: |
+          echo "=== Available Tools ==="
+          for cmd in git node npm python3 docker; do
+            if command -v "$cmd" >/dev/null 2>&1; then
+              echo "$cmd: $(command -v "$cmd") ($($cmd --version 2>&1 | head -n 1))"
+            else
+              echo "$cmd: not installed"
+            fi
+          done
+
+      - name: Test pipeline success
+        run: echo "Pipeline ujicoba berhasil dijalankan di runner self-hosted (erp)!"
