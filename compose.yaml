@@ -1,0 +1,95 @@
+name: lst-business-suite
+
+services:
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_PORT:-8000}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_NAME: ${APP_NAME:-LST Business Suite}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TENANT_DATABASE_URL: ${TENANT_DATABASE_URL}
+      CONTROL_DATABASE_URL: ${CONTROL_DATABASE_URL}
+      SECRET_KEY: ${SECRET_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      tenant-db:
+        condition: service_healthy
+    networks:
+      - app-net
+      - tenant-db-net
+      - control-db-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  tenant-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${TENANT_DB_NAME:-lst_tenant_dev}
+      POSTGRES_USER: ${TENANT_DB_USER:-lst_app}
+      POSTGRES_PASSWORD: ${TENANT_DB_PASSWORD:-change-this-local-password}
+    volumes:
+      - tenant-db-data:/var/lib/postgresql/data
+    networks:
+      - tenant-db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  control-db:
+    image: postgres:16-alpine
+    profiles: ["saas"]
+    environment:
+      POSTGRES_DB: ${CONTROL_DB_NAME:-lst_control_dev}
+      POSTGRES_USER: ${CONTROL_DB_USER:-lst_control}
+      POSTGRES_PASSWORD: ${CONTROL_DB_PASSWORD:-change-this-control-password}
+    volumes:
+      - control-db-data:/var/lib/postgresql/data
+    networks:
+      - control-db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+networks:
+  app-net:
+  tenant-db-net:
+    internal: true
+  control-db-net:
+    internal: true
+
+volumes:
+  tenant-db-data:
+  control-db-data:

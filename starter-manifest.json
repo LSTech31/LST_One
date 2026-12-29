@@ -1,0 +1,36 @@
+{
+  "name": "LST Business Suite Starter",
+  "version": "0.1.0",
+  "status": "bootstrap-scaffold-not-production-ready",
+  "stack": [
+    "Next.js",
+    "TypeScript",
+    "FastAPI",
+    "SQLAlchemy",
+    "Alembic",
+    "PostgreSQL",
+    "Docker Compose",
+    "Pytest",
+    "Playwright"
+  ],
+  "database_services": [
+    "tenant-db",
+    "control-db (saas profile)"
+  ],
+  "documents": [
+    "docs/AI-CONTEXT.md",
+    "docs/API-STANDARDS.md",
+    "docs/DATA-MODEL.md",
+    "docs/DOMAIN-ARCHITECTURE.md",
+    "docs/IMPLEMENTATION-STATUS.md",
+    "docs/MASTER.md",
+    "docs/OPERATIONS.md",
+    "docs/PRD.md",
+    "docs/ROADMAP.md",
+    "docs/SAD.md",
+    "docs/SECURITY.md",
+    "docs/adr/0001-modular-monolith.md",
+    "docs/adr/0002-database-per-tenant.md",
+    "docs/adr/0003-docker-db-service-separation.md"
+  ]
+}
