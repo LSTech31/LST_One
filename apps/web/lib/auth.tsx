@@ -53,12 +53,12 @@ interface AuthContextValue {
 }
 
 const DEFAULT_BRANDING: BrandingProfile = {
-  app_name: "LST Business Suite",
-  company_name: "LST Business Suite",
-  primary_color: "#1d4ed8",
-  accent_color: "#0f766e",
-  login_headline: "Unified operations, finance, and growth.",
-  footer_text: "Powered by LST Business Suite",
+  app_name: "LST One",
+  company_name: "ERP Kantor",
+  primary_color: "#1E3A8A",
+  accent_color: "#335C9E",
+  login_headline: "Operasional kantor, keuangan, stok, dan SDM dalam satu tempat.",
+  footer_text: "LST One - ERP Kantor",
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -72,8 +72,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const applyBrandingVars = (b: BrandingProfile) => {
     if (typeof document === "undefined") return;
-    document.documentElement.style.setProperty("--brand-primary", b.primary_color || "#1d4ed8");
-    document.documentElement.style.setProperty("--brand-accent", b.accent_color || "#0f766e");
+    const primary = b.primary_color || "#1E3A8A";
+    const accent = b.accent_color || "#335C9E";
+    document.documentElement.style.setProperty("--color-primary", primary);
+    document.documentElement.style.setProperty("--brand-primary", primary);
+    document.documentElement.style.setProperty("--brand-accent", accent);
   };
 
   const refreshBranding = useCallback(async () => {

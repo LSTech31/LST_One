@@ -3,8 +3,8 @@ import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LST Business Suite",
-  description: "Modular ERP-first business platform",
+  title: "LST One - ERP Kantor",
+  description: "Platform ERP modular untuk operasional kantor, keuangan, stok, dan SDM",
 };
 
 export default function RootLayout({
@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body>
         <AuthProvider>{children}</AuthProvider>
       </body>

@@ -81,14 +81,16 @@ export async function apiFetch<T>(
 export function formatMoney(amount: string | number, currency = "USD"): string {
   const num = typeof amount === "string" ? Number.parseFloat(amount) : amount;
   if (Number.isNaN(num)) return `${currency} 0.00`;
+  const locale = currency.toUpperCase() === "IDR" ? "id-ID" : "en-US";
+  const fractionDigits = currency.toUpperCase() === "IDR" ? 0 : 2;
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
     }).format(num);
   } catch {
-    return `${currency} ${num.toFixed(2)}`;
+    return `${currency} ${num.toFixed(fractionDigits)}`;
   }
 }
