@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { apiFetch, formatMoney } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { CURRENCY_OPTIONS, validatePositiveNumber } from "@/lib/validation";
 
 interface Expense {
   id: string;
@@ -34,15 +35,30 @@ export default function ExpensesPage() {
     <AppShell title="Expenses" subtitle="Approving an expense automatically posts a balanced double-entry journal in Finance">
       {error && <div className="alert alert-error">{error}</div>}
       <div className="grid" style={{ gap: "1.25rem" }}>
-        <form className="card grid grid-4" onSubmit={async (e) => {
+        <form className="card grid grid-4" noValidate onSubmit={async (e) => {
           e.preventDefault();
-          await apiFetch("/api/v1/expenses", { method: "POST", body: JSON.stringify(form) });
-          setForm({ category: "Operations", description: "", amount: "", currency: organization?.base_currency ?? "USD", expense_date: "2026-12-29" });
-          load();
+          setError(null);
+          if (!form.category.trim() || !form.description.trim()) {
+            setError("Category and description are required.");
+            return;
+          }
+          const amtErr = validatePositiveNumber(form.amount, "Amount");
+          if (amtErr) {
+            setError(amtErr);
+            return;
+          }
+          try {
+            await apiFetch("/api/v1/expenses", { method: "POST", body: JSON.stringify(form) });
+            setForm({ category: "Operations", description: "", amount: "", currency: organization?.base_currency ?? "USD", expense_date: "2026-12-29" });
+            load();
+          } catch (err) {
+            setError((err as Error).message);
+          }
         }}>
           <div><label className="label">Category</label><input className="input" required value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></div>
           <div><label className="label">Description</label><input className="input" required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-          <div><label className="label">Amount</label><input className="input" type="number" step="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
+          <div><label className="label">Amount</label><input className="input" type="number" step="0.01" min="0.01" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
+          <div><label className="label">Currency</label><select className="select" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>{CURRENCY_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></div>
           <div style={{ display: "flex", alignItems: "flex-end" }}><button className="btn btn-primary" type="submit" style={{ width: "100%" }}>Submit Expense</button></div>
         </form>
 

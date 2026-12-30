@@ -1,14 +1,18 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
+const DEFAULT_TIMEOUT_MS = 15000;
+
 export class ApiError extends Error {
   status: number;
   code: string;
+  details?: unknown;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -36,7 +40,8 @@ export function clearTokens(): void {
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS
 ): Promise<T> {
   const token = getAccessToken();
   const headers = new Headers(options.headers);
@@ -47,10 +52,32 @@ export async function apiFetch<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const resp = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal ?? controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiError(
+        408,
+        "TIMEOUT",
+        "Request timed out. Please check that the API server is reachable and try again."
+      );
+    }
+    throw new ApiError(
+      0,
+      "NETWORK_ERROR",
+      "Unable to reach the server. Please check your connection and try again."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (resp.status === 204) {
     return undefined as T;
@@ -66,12 +93,22 @@ export async function apiFetch<T>(
   if (!resp.ok) {
     const errObj =
       data && typeof data === "object" && "error" in data
-        ? (data as { error: { code?: string; message?: string } }).error
+        ? (data as { error: { code?: string; message?: string; details?: unknown } }).error
         : null;
+    let message = errObj?.message ?? `Request failed with status ${resp.status}`;
+    if (errObj?.code === "VALIDATION_ERROR" && Array.isArray(errObj.details) && errObj.details.length > 0) {
+      const first = errObj.details[0] as { msg?: string; loc?: (string | number)[] };
+      const field = first.loc ? first.loc[first.loc.length - 1] : "";
+      if (first.msg) {
+        const cleanMsg = first.msg.replace(/^Value error,\s*/i, "");
+        message = field ? `${String(field)}: ${cleanMsg}` : cleanMsg;
+      }
+    }
     throw new ApiError(
       resp.status,
       errObj?.code ?? "REQUEST_FAILED",
-      errObj?.message ?? `Request failed with status ${resp.status}`
+      message,
+      errObj?.details
     );
   }
 
@@ -81,16 +118,14 @@ export async function apiFetch<T>(
 export function formatMoney(amount: string | number, currency = "USD"): string {
   const num = typeof amount === "string" ? Number.parseFloat(amount) : amount;
   if (Number.isNaN(num)) return `${currency} 0.00`;
-  const locale = currency.toUpperCase() === "IDR" ? "id-ID" : "en-US";
-  const fractionDigits = currency.toUpperCase() === "IDR" ? 0 : 2;
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(num);
   } catch {
-    return `${currency} ${num.toFixed(fractionDigits)}`;
+    return `${currency} ${num.toFixed(2)}`;
   }
 }

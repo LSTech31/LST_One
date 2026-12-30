@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { LandingPage } from "@/components/LandingPage";
 import { ErpIcon, ErpIconName } from "@/components/ErpIcons";
 
 interface NavItem {
@@ -169,47 +170,7 @@ export function AppShell({
   const appName = branding.app_name || "LST One";
 
   if (!user) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "2rem",
-          background: "var(--bg-canvas)",
-        }}
-      >
-        <div className="card-lg" style={{ maxWidth: 460, width: "100%", textAlign: "center" }}>
-          {branding.logo_url && (
-            <img
-              src={branding.logo_url}
-              alt={appName}
-              width={48}
-              height={48}
-              style={{ borderRadius: 10, objectFit: "contain", marginBottom: 12 }}
-            />
-          )}
-          <h1 style={{ margin: "0 0 0.5rem", fontSize: "1.5rem", color: "var(--text-primary)" }}>
-            {appName}
-          </h1>
-          <p style={{ color: "var(--text-secondary)", margin: "0 0 1.5rem", fontSize: "0.95rem" }}>
-            {branding.login_headline}
-          </p>
-          <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/login" className="btn btn-primary" style={{ minHeight: 44 }}>
-              Masuk ke Akun
-            </Link>
-            <Link href="/register" className="btn" style={{ minHeight: 44 }}>
-              Buat Ruang Kerja
-            </Link>
-          </div>
-          <p style={{ marginTop: "1.5rem", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-            {branding.footer_text}
-          </p>
-        </div>
-      </div>
-    );
+    return <LandingPage branding={branding} />;
   }
 
   return (

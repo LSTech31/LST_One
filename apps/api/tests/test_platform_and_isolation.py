@@ -145,3 +145,32 @@ def test_control_plane_tenant_provisioning(client: TestClient):
     susp = client.post(f"/api/v1/control-plane/tenants/{tid}/suspend", headers=headers)
     assert susp.status_code == 200
     assert susp.json()["status"] == "suspended"
+
+
+def test_validation_rejects_bad_email_and_currency(client: TestClient):
+    bad_email = client.post(
+        "/api/v1/auth/register",
+        json={
+            "organization_name": "Bad Email Co",
+            "base_currency": "IDR",
+            "timezone": "Asia/Jakarta",
+            "full_name": "Tester",
+            "email": "not-an-email",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert bad_email.status_code == 422
+
+    bad_currency = client.post(
+        "/api/v1/auth/register",
+        json={
+            "organization_name": "Bad Currency Co",
+            "base_currency": "ZZZ",
+            "timezone": "Asia/Jakarta",
+            "full_name": "Tester",
+            "email": "valid@badcurrency.test",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert bad_currency.status_code == 422
+

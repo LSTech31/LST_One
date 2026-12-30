@@ -5,13 +5,14 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Date, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.base import Base, GUID, MoneyType, TimestampMixin, new_uuid, to_money
 from app.core.database import get_db
 from app.core.errors import NotFoundError
+from app.core.validators import validate_currency_value, validate_email_value
 from app.modules.customers import Customer
 from app.modules.projects import Project
 from app.platform.audit import record_audit
@@ -107,6 +108,11 @@ class LeadCreate(BaseModel):
     phone: str | None = None
     source: str | None = None
 
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str | None) -> str | None:
+        return validate_email_value(v, required=False)
+
 
 class LeadOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -129,6 +135,11 @@ class OpportunityCreate(BaseModel):
     probability: int = Field(default=20, ge=0, le=100)
     expected_close_date: date | None = None
 
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str) -> str:
+        return validate_currency_value(v, required=True) or "USD"
+
 
 class OpportunityOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -149,6 +160,11 @@ class QuotationCreate(BaseModel):
     total_amount: Decimal = Field(gt=0)
     currency: str = Field(default="USD", min_length=3, max_length=3)
     valid_until: date | None = None
+
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str) -> str:
+        return validate_currency_value(v, required=True) or "USD"
 
 
 class QuotationOut(BaseModel):

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { apiFetch, formatMoney } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { isValidEmail } from "@/lib/validation";
 
 interface Lead { id: string; name: string; company: string | null; email: string | null; status: string; }
 interface Opportunity { id: string; title: string; stage: string; expected_value: string; currency: string; probability: number; }
@@ -15,6 +16,8 @@ export default function CrmPage() {
   const [opps, setOpps] = useState<Opportunity[]>([]);
   const [quotes, setQuotes] = useState<Quotation[]>([]);
   const [form, setForm] = useState({ name: "", company: "", email: "" });
+
+  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     const [l, o, q] = await Promise.all([
@@ -33,12 +36,29 @@ export default function CrmPage() {
 
   return (
     <AppShell title="CRM & Sales" subtitle="Leads, opportunities pipeline, quotations convertible to Projects, and support tickets">
+      {error && <div className="alert alert-error">{error}</div>}
       <div className="grid" style={{ gap: "1.25rem" }}>
-        <form className="card grid grid-4" onSubmit={async (e) => {
+        <form className="card grid grid-4" noValidate onSubmit={async (e) => {
           e.preventDefault();
-          await apiFetch("/api/v1/crm/leads", { method: "POST", body: JSON.stringify(form) });
-          setForm({ name: "", company: "", email: "" });
-          void load();
+          setError(null);
+          if (!form.name.trim()) {
+            setError("Lead name is required.");
+            return;
+          }
+          if (form.email.trim() && !isValidEmail(form.email)) {
+            setError("Enter a valid lead email address.");
+            return;
+          }
+          try {
+            await apiFetch("/api/v1/crm/leads", {
+              method: "POST",
+              body: JSON.stringify({ ...form, email: form.email.trim() || null }),
+            });
+            setForm({ name: "", company: "", email: "" });
+            void load();
+          } catch (err) {
+            setError((err as Error).message);
+          }
         }}>
           <div><label className="label">Lead Name</label><input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div><label className="label">Company</label><input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} /></div>

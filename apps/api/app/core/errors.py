@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -70,9 +71,10 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        safe_errors = jsonable_encoder(exc.errors())
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content=_envelope(request, "VALIDATION_ERROR", "Invalid request payload", exc.errors()),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content=_envelope(request, "VALIDATION_ERROR", "Invalid request payload", safe_errors),
         )
 
     @app.exception_handler(IntegrityError)

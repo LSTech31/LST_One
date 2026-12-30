@@ -3,7 +3,13 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.core.validators import (
+    validate_currency_value,
+    validate_email_value,
+    validate_hex_color_value,
+)
 
 
 class RegisterRequest(BaseModel):
@@ -15,10 +21,25 @@ class RegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str) -> str:
+        return validate_email_value(v, required=True) or ""
+
+    @field_validator("base_currency")
+    @classmethod
+    def _val_currency(cls, v: str) -> str:
+        return validate_currency_value(v, required=True) or "USD"
+
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str) -> str:
+        return validate_email_value(v, required=True) or ""
 
 
 class RefreshRequest(BaseModel):
@@ -50,6 +71,11 @@ class OrganizationUpdate(BaseModel):
     base_currency: str | None = Field(default=None, min_length=3, max_length=3)
     settings_json: dict | None = None
 
+    @field_validator("base_currency")
+    @classmethod
+    def _val_currency(cls, v: str | None) -> str | None:
+        return validate_currency_value(v, required=False)
+
 
 class BrandingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -78,6 +104,16 @@ class BrandingUpdate(BaseModel):
     footer_text: str | None = Field(default=None, max_length=250)
     support_email: str | None = Field(default=None, max_length=200)
     custom_domain: str | None = Field(default=None, max_length=255)
+
+    @field_validator("support_email")
+    @classmethod
+    def _val_email(cls, v: str | None) -> str | None:
+        return validate_email_value(v, required=False)
+
+    @field_validator("primary_color", "accent_color")
+    @classmethod
+    def _val_color(cls, v: str | None) -> str | None:
+        return validate_hex_color_value(v)
 
 
 class BranchCreate(BaseModel):
@@ -127,6 +163,11 @@ class UserCreate(BaseModel):
     role_ids: list[uuid.UUID] = Field(default_factory=list)
     branch_id: uuid.UUID | None = None
     department_id: uuid.UUID | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str) -> str:
+        return validate_email_value(v, required=True) or ""
 
 
 class UserUpdate(BaseModel):

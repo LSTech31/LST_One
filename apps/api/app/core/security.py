@@ -11,7 +11,7 @@ import jwt
 
 from app.core.config import get_settings
 
-_SCRYPT_N = 2**14
+_SCRYPT_N = 2**13
 _SCRYPT_R = 8
 _SCRYPT_P = 1
 _DKLEN = 64

@@ -959,3 +959,97 @@ input:disabled,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* === Modern Auth, Landing & Inline Validation === */
+.input-error {
+  border-color: var(--color-danger, #b91c1c) !important;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12) !important;
+}
+
+.field-error {
+  color: var(--color-danger, #b91c1c);
+  font-size: 0.75rem;
+  margin-top: 0.28rem;
+  font-weight: 500;
+}
+
+.field-hint {
+  color: var(--text-muted, #64748b);
+  font-size: 0.74rem;
+  margin-top: 0.25rem;
+}
+
+.btn-lg {
+  padding: 0.75rem 1.35rem;
+  font-size: 0.95rem;
+  border-radius: 10px;
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(340px, 1.05fr) minmax(360px, 1fr);
+  background: #ffffff;
+}
+
+.auth-hero {
+  background:
+    radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--brand-primary, #1E3A8A) 55%, transparent), transparent 55%),
+    radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--brand-accent, #0F766E) 45%, transparent), transparent 55%),
+    #0b1120;
+  color: #f8fafc;
+  padding: 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-form-pane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  background: var(--bg-canvas, #f8fafc);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 460px;
+  background: #ffffff;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+.landing-bg {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 420px at 15% -5%, color-mix(in srgb, var(--brand-primary, #1E3A8A) 13%, transparent), transparent 70%),
+    radial-gradient(700px 380px at 90% 5%, color-mix(in srgb, var(--brand-accent, #0F766E) 12%, transparent), transparent 65%),
+    var(--bg-canvas, #f8fafc);
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: lst-spin 0.65s linear infinite;
+}
+
+@keyframes lst-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+  .auth-page {
+    grid-template-columns: 1fr;
+  }
+  .auth-hero {
+    display: none;
+  }
+}

@@ -3,13 +3,14 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.base import Base, GUID, TimestampMixin, new_uuid
 from app.core.database import get_db
 from app.core.errors import NotFoundError
+from app.core.validators import validate_currency_value, validate_email_value
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -43,6 +44,16 @@ class VendorCreate(BaseModel):
     payment_terms_days: int = Field(default=30, ge=0, le=365)
     address: str | None = None
 
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str | None) -> str | None:
+        return validate_email_value(v, required=False)
+
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str) -> str:
+        return validate_currency_value(v, required=True) or "USD"
+
 
 class VendorUpdate(BaseModel):
     name: str | None = None
@@ -53,6 +64,16 @@ class VendorUpdate(BaseModel):
     payment_terms_days: int | None = Field(default=None, ge=0, le=365)
     address: str | None = None
     status: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str | None) -> str | None:
+        return validate_email_value(v, required=False)
+
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str | None) -> str | None:
+        return validate_currency_value(v, required=False)
 
 
 class VendorOut(BaseModel):

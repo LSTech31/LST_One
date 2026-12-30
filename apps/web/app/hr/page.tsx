@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AppShell, StatusBadge } from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { isValidEmail } from "@/lib/validation";
 
 interface Employee { id: string; employee_code: string; full_name: string; email: string; job_title: string; status: string; }
 interface LeaveReq { id: string; leave_type: string; start_date: string; end_date: string; status: string; }
@@ -13,6 +14,8 @@ export default function HrPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [leaves, setLeaves] = useState<LeaveReq[]>([]);
   const [form, setForm] = useState({ employee_code: "", full_name: "", email: "", job_title: "Specialist", hire_date: "2026-01-01" });
+
+  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     const [e, l] = await Promise.all([
@@ -29,15 +32,33 @@ export default function HrPage() {
 
   return (
     <AppShell title="Human Resources" subtitle="Employee directory, organizational structure, attendance, leave approvals, and reviews">
+      {error && <div className="alert alert-error">{error}</div>}
       <div className="grid" style={{ gap: "1.25rem" }}>
-        <form className="card grid grid-4" onSubmit={async (e) => {
+        <form className="card grid grid-4" noValidate onSubmit={async (e) => {
           e.preventDefault();
-          await apiFetch("/api/v1/hr/employees", {
-            method: "POST",
-            body: JSON.stringify({ ...form, currency: organization?.base_currency ?? "USD" }),
-          });
-          setForm({ employee_code: "", full_name: "", email: "", job_title: "Specialist", hire_date: "2026-01-01" });
-          void load();
+          setError(null);
+          if (!form.employee_code.trim() || form.full_name.trim().length < 2) {
+            setError("Employee code and full name (min 2 chars) are required.");
+            return;
+          }
+          if (!isValidEmail(form.email)) {
+            setError("Enter a valid employee email address.");
+            return;
+          }
+          try {
+            await apiFetch("/api/v1/hr/employees", {
+              method: "POST",
+              body: JSON.stringify({
+                ...form,
+                email: form.email.trim().toLowerCase(),
+                currency: organization?.base_currency ?? "USD",
+              }),
+            });
+            setForm({ employee_code: "", full_name: "", email: "", job_title: "Specialist", hire_date: "2026-01-01" });
+            void load();
+          } catch (err) {
+            setError((err as Error).message);
+          }
         }}>
           <div><label className="label">Code</label><input className="input" required value={form.employee_code} onChange={(e) => setForm({ ...form, employee_code: e.target.value })} placeholder="EMP-01" /></div>
           <div><label className="label">Full Name</label><input className="input" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div>

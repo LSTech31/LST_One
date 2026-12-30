@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from threading import Lock
+from threading import RLock
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.core.errors import AppError
 
-_lock = Lock()
+_lock = RLock()
 _tenant_engines: dict[str, Engine] = {}
 _tenant_sessionmakers: dict[str, sessionmaker[Session]] = {}
 _control_engine: Engine | None = None

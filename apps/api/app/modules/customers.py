@@ -3,13 +3,14 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.base import Base, GUID, TimestampMixin, new_uuid
 from app.core.database import get_db
 from app.core.errors import NotFoundError
+from app.core.validators import validate_currency_value, validate_email_value
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -43,6 +44,16 @@ class CustomerCreate(BaseModel):
     billing_address: str | None = None
     notes: str | None = None
 
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str | None) -> str | None:
+        return validate_email_value(v, required=False)
+
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str) -> str:
+        return validate_currency_value(v, required=True) or "USD"
+
 
 class CustomerUpdate(BaseModel):
     name: str | None = None
@@ -53,6 +64,16 @@ class CustomerUpdate(BaseModel):
     billing_address: str | None = None
     status: str | None = None
     notes: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str | None) -> str | None:
+        return validate_email_value(v, required=False)
+
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str | None) -> str | None:
+        return validate_currency_value(v, required=False)
 
 
 class CustomerOut(BaseModel):

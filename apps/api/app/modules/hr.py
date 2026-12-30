@@ -5,13 +5,14 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.base import Base, GUID, MoneyType, TimestampMixin, new_uuid, to_money, utcnow
 from app.core.database import get_db
 from app.core.errors import BusinessRuleError, NotFoundError
+from app.core.validators import validate_currency_value, validate_email_value
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -107,6 +108,16 @@ class EmployeeCreate(BaseModel):
     branch_id: uuid.UUID | None = None
     base_salary: Decimal = Field(default=Decimal("0"), ge=0)
     currency: str = Field(default="USD", min_length=3, max_length=3)
+
+    @field_validator("email")
+    @classmethod
+    def _val_email(cls, v: str) -> str:
+        return validate_email_value(v, required=True) or ""
+
+    @field_validator("currency")
+    @classmethod
+    def _val_currency(cls, v: str) -> str:
+        return validate_currency_value(v, required=True) or "USD"
 
 
 class EmployeeOut(BaseModel):
