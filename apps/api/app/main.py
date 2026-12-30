@@ -25,6 +25,7 @@ from app.modules import (
     procurement,
     projects,
     vendors,
+    webhooks,
 )
 from app.platform import router as platform_router
 
@@ -45,6 +46,7 @@ def import_all_models() -> None:
         hr,
         crm,
         analytics,
+        webhooks,
         control_plane_module,
     )
 
@@ -117,6 +119,7 @@ def create_app() -> FastAPI:
     application.include_router(hr.router)
     application.include_router(crm.router)
     application.include_router(analytics.router)
+    application.include_router(webhooks.router)
     application.include_router(control_plane_module.router)
 
     return application

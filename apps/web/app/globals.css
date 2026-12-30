@@ -1053,3 +1053,139 @@ input:disabled,
     display: none;
   }
 }
+
+/* === Dark Mode (Company-Profile LST Navy/Cyan Palette) === */
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: #0b1220;
+  --bg-surface: #0f172a;
+  --bg-muted: #111c2e;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-subtle: #243349;
+  --border-color: #243349;
+  --color-border: #243349;
+}
+
+html.dark body,
+html.dark .erp-shell,
+html.dark .erp-canvas,
+html.dark .erp-main-wrap {
+  background: #0b1220;
+  color: #f1f5f9;
+}
+
+html.dark .erp-header {
+  background: #061320;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.22);
+}
+
+html.dark .erp-sidebar {
+  background: #081523;
+  border-right: 1px solid #243349;
+  color: #cbd5e1;
+}
+
+html.dark .erp-nav-link {
+  color: #cbd5e1;
+}
+
+html.dark .erp-nav-link:hover {
+  background: #162033;
+  color: #ffffff;
+}
+
+html.dark .erp-nav-link.is-active {
+  background: rgba(0, 171, 201, 0.18);
+  color: #67e8f9;
+}
+
+html.dark .card,
+html.dark .card-lg,
+html.dark .kpi-card,
+html.dark .erp-popover,
+html.dark .erp-search-results,
+html.dark .auth-card {
+  background: #162033;
+  border-color: #243349;
+  color: #f1f5f9;
+}
+
+html.dark .auth-form-pane {
+  background: #0b1220;
+}
+
+html.dark .input,
+html.dark .select,
+html.dark .textarea,
+html.dark .erp-search-input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+html.dark .label,
+html.dark .kpi-label,
+html.dark .erp-page-title {
+  color: #e2e8f0;
+}
+
+html.dark .table th {
+  color: #94a3b8;
+  border-bottom-color: #243349;
+}
+
+html.dark .table td {
+  border-bottom-color: #1e293b;
+  color: #e2e8f0;
+}
+
+html.dark .erp-footer {
+  background: #081523;
+  border-top-color: #243349;
+  color: #94a3b8;
+}
+
+html.dark .btn:not(.btn-primary):not(.btn-accent):not(.btn-danger) {
+  background: #1c2940;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+.erp-notif-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.erp-header-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.erp-header-logout:hover {
+  background: rgba(239, 68, 68, 0.85);
+  border-color: rgba(239, 68, 68, 0.9);
+}

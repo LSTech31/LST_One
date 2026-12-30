@@ -174,3 +174,60 @@ def test_validation_rejects_bad_email_and_currency(client: TestClient):
     )
     assert bad_currency.status_code == 422
 
+
+def test_webhooks_multi_vendor_and_notifications(client: TestClient):
+    reg = _register(client, "Notify Co", "notify@example.com")
+    h = {"Authorization": f"Bearer {reg['access_token']}"}
+
+    providers = client.get("/api/v1/webhooks/providers")
+    assert providers.status_code == 200
+    assert "slack" in providers.json()["providers"]
+    assert "whatsapp" in providers.json()["providers"]
+
+    ep = client.post(
+        "/api/v1/webhooks",
+        headers=h,
+        json={
+            "name": "Ops Slack Hook",
+            "provider": "slack",
+            "url": "https://hooks.example.test/slack",
+            "secret": "my-signing-secret",
+            "events": ["invoice.paid", "system.test"],
+        },
+    )
+    assert ep.status_code == 201, ep.text
+    ep_id = ep.json()["id"]
+    assert ep.json()["has_secret"] is True
+
+    # Toggle active status
+    toggled = client.patch(f"/api/v1/webhooks/{ep_id}/toggle", headers=h)
+    assert toggled.status_code == 200
+    assert toggled.json()["is_active"] is False
+
+    # Broadcast notification creates in-app notification cleanly
+    bc = client.post(
+        "/api/v1/notifications/broadcast",
+        headers=h,
+        json={
+            "title": "Invoice Lunas",
+            "body": "INV-2026-00001 telah dibayar.",
+            "category": "finance",
+            "dispatch_webhooks": False,
+        },
+    )
+    assert bc.status_code == 201
+
+    notes = client.get("/api/v1/notifications", headers=h)
+    assert notes.status_code == 200
+    assert len(notes.json()) == 1
+    nid = notes.json()[0]["id"]
+    assert notes.json()[0]["is_read"] is False
+
+    read = client.post(f"/api/v1/notifications/{nid}/read", headers=h)
+    assert read.status_code == 200
+    assert read.json()["is_read"] is True
+
+    # Delete webhook
+    assert client.delete(f"/api/v1/webhooks/{ep_id}", headers=h).status_code == 204
+
+

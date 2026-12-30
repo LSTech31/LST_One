@@ -4,8 +4,19 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { useTheme } from "@/lib/theme";
+import { apiFetch } from "@/lib/api";
 import { LandingPage } from "@/components/LandingPage";
 import { ErpIcon, ErpIconName } from "@/components/ErpIcons";
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  category: string;
+  is_read: boolean;
+  created_at: string;
+}
 
 interface NavItem {
   href: string;
@@ -89,13 +100,41 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { user, organization, branding, loading, hasPermission, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [tabletCollapsed, setTabletCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [activePopover, setActivePopover] = useState<"notif" | "help" | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const headerRef = useRef<HTMLElement | null>(null);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.is_read).length,
+    [notifications]
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
+    apiFetch<NotificationItem[]>("/api/v1/notifications")
+      .then(setNotifications)
+      .catch(() => {});
+  }, [user, pathname]);
+
+  const markRead = async (id: string) => {
+    try {
+      await apiFetch(`/api/v1/notifications/${id}/read`, { method: "POST" });
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+      );
+    } catch {
+      // Ignore transient network errors
+    }
+  };
 
   const visibleGroups = useMemo(() => {
     return NAV_GROUPS.map((group) => ({
@@ -305,26 +344,86 @@ export function AppShell({
         </div>
 
         <div className="erp-header-right">
+          <button
+            type="button"
+            className="erp-header-icon-btn focus-on-primary"
+            aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+            title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            )}
+          </button>
+
           <div className="erp-popover-anchor">
             <button
               type="button"
               className="erp-header-icon-btn focus-on-primary"
               aria-label="Notifikasi"
               aria-expanded={activePopover === "notif"}
-              onClick={() => setActivePopover((prev) => (prev === "notif" ? null : "notif"))}
+              onClick={() => {
+                const next = activePopover === "notif" ? null : "notif";
+                setActivePopover(next);
+                if (next === "notif" && user) {
+                  apiFetch<NotificationItem[]>("/api/v1/notifications")
+                    .then(setNotifications)
+                    .catch(() => {});
+                }
+              }}
+              style={{ position: "relative" }}
             >
               <ErpIcon name="bell" size={18} />
+              {unreadCount > 0 && (
+                <span className="erp-notif-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>
+              )}
             </button>
             {activePopover === "notif" && (
-              <div className="erp-popover" role="dialog" aria-label="Notifikasi ruang kerja">
-                <div style={{ fontWeight: 600, fontSize: "0.95rem", marginBottom: 8 }}>
-                  Status Ruang Kerja
+              <div className="erp-popover" role="dialog" aria-label="Notifikasi ruang kerja" style={{ width: 310 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>Notifikasi ({unreadCount})</div>
+                  <Link href="/settings#webhooks" style={{ fontSize: "0.75rem", color: "#007b91", fontWeight: 600 }} onClick={() => setActivePopover(null)}>
+                    Atur Webhook
+                  </Link>
                 </div>
-                <p style={{ margin: "0 0 10px", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                  Organisasi aktif: <strong>{organization?.name || appName}</strong> ({organization?.base_currency || "IDR"}).
-                </p>
-                <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  Peran Anda: {user.roles.join(", ") || "Pengguna"}.
+                {notifications.length === 0 ? (
+                  <p style={{ margin: "0 0 8px", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                    Belum ada notifikasi baru.
+                  </p>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 230, overflowY: "auto" }}>
+                    {notifications.slice(0, 8).map((n) => (
+                      <div
+                        key={n.id}
+                        style={{
+                          padding: "8px 10px",
+                          borderRadius: 8,
+                          border: "1px solid var(--border-subtle)",
+                          background: n.is_read ? "transparent" : "rgba(0, 171, 201, 0.09)",
+                          fontSize: "0.8rem",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+                          <strong>{n.title}</strong>
+                          {!n.is_read && (
+                            <button
+                              type="button"
+                              onClick={() => void markRead(n.id)}
+                              style={{ border: "none", background: "transparent", color: "#007b91", fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", padding: 0 }}
+                            >
+                              Tandai
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ color: "var(--text-muted)", marginTop: 2 }}>{n.body}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--border-subtle)" }}>
+                  Organisasi: <strong>{organization?.name || appName}</strong> ({organization?.base_currency || "IDR"})
                 </div>
               </div>
             )}
@@ -380,6 +479,19 @@ export function AppShell({
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            className="erp-header-logout"
+            title="Keluar dari akun"
+            onClick={async () => {
+              await logout();
+              router.push("/login");
+            }}
+          >
+            <ErpIcon name="logout" size={15} />
+            <span>Keluar</span>
+          </button>
         </div>
       </header>
 
