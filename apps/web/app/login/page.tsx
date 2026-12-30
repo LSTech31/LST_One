@@ -5,25 +5,33 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BrandLogoMark, DashboardPreviewSvg } from "@/components/LandingPage";
 import { useAuth } from "@/lib/auth";
-import { ApiError } from "@/lib/api";
+import { ApiError, clearTokens, setTokens } from "@/lib/api";
 import { isValidEmail } from "@/lib/validation";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, branding } = useAuth();
+  const { login, refreshSession, branding } = useAuth();
+  const [mode, setMode] = useState<"email" | "api-key">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [apiKey, setApiKey] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!isValidEmail(email)) {
-      errs.email = "Enter a valid work email address (e.g. name@company.com).";
-    }
-    if (!password) {
-      errs.password = "Password is required.";
+    if (mode === "api-key") {
+      if (!apiKey.trim().startsWith("lst_")) {
+        errs.apiKey = "API key harus diawali dengan 'lst_'.";
+      }
+    } else {
+      if (!isValidEmail(email)) {
+        errs.email = "Enter a valid work email address (e.g. name@company.com).";
+      }
+      if (!password) {
+        errs.password = "Password is required.";
+      }
     }
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
@@ -35,8 +43,19 @@ export default function LoginPage() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await login(email.trim().toLowerCase(), password);
-      router.push("/");
+      if (mode === "api-key") {
+        setTokens(apiKey.trim(), "");
+        await refreshSession();
+        const check = window.localStorage.getItem("lst_access_token");
+        if (!check) {
+          clearTokens();
+          throw new ApiError(401, "INVALID_API_KEY", "API key tidak valid, kedaluwarsa, atau sudah dicabut.");
+        }
+        router.push("/");
+      } else {
+        await login(email.trim().toLowerCase(), password);
+        router.push("/");
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to sign in.");
     } finally {
@@ -65,52 +84,84 @@ export default function LoginPage() {
 
       <div className="auth-form-pane">
         <div className="auth-card">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1.1rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1rem" }}>
             <BrandLogoMark size={32} />
             <div>
               <h1 style={{ margin: 0, fontSize: "1.35rem" }}>Sign in</h1>
               <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.82rem" }}>
-                Access your {branding.app_name} workspace
+                Masuk dengan Email atau API Key divisi
               </p>
             </div>
+          </div>
+
+          <div style={{ display: "flex", gap: "0.4rem", marginBottom: "1rem" }}>
+            <button type="button" className={`btn btn-sm ${mode === "email" ? "btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => { setMode("email"); setError(null); setFieldErrors({}); }}>
+              Email &amp; Password
+            </button>
+            <button type="button" className={`btn btn-sm ${mode === "api-key" ? "btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => { setMode("api-key"); setError(null); setFieldErrors({}); }}>
+              API Key Divisi
+            </button>
           </div>
 
           {error && <div className="alert alert-error">{error}</div>}
 
           <form onSubmit={handleSubmit} noValidate className="grid">
-            <div>
-              <label className="label" htmlFor="login-email">Work email</label>
-              <input
-                id="login-email"
-                className={`input ${fieldErrors.email ? "input-error" : ""}`}
-                type="email"
-                autoComplete="email"
-                placeholder="name@company.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: "" });
-                }}
-              />
-              {fieldErrors.email && <div className="field-error">{fieldErrors.email}</div>}
-            </div>
+            {mode === "email" ? (
+              <>
+                <div>
+                  <label className="label" htmlFor="login-email">Work email</label>
+                  <input
+                    id="login-email"
+                    className={`input ${fieldErrors.email ? "input-error" : ""}`}
+                    type="email"
+                    autoComplete="email"
+                    placeholder="name@company.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: "" });
+                    }}
+                  />
+                  {fieldErrors.email && <div className="field-error">{fieldErrors.email}</div>}
+                </div>
 
-            <div>
-              <label className="label" htmlFor="login-password">Password</label>
-              <input
-                id="login-password"
-                className={`input ${fieldErrors.password ? "input-error" : ""}`}
-                type="password"
-                autoComplete="current-password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) setFieldErrors({ ...fieldErrors, password: "" });
-                }}
-              />
-              {fieldErrors.password && <div className="field-error">{fieldErrors.password}</div>}
-            </div>
+                <div>
+                  <label className="label" htmlFor="login-password">Password</label>
+                  <input
+                    id="login-password"
+                    className={`input ${fieldErrors.password ? "input-error" : ""}`}
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) setFieldErrors({ ...fieldErrors, password: "" });
+                    }}
+                  />
+                  {fieldErrors.password && <div className="field-error">{fieldErrors.password}</div>}
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="label" htmlFor="login-api-key">API Key (per Divisi / Custom)</label>
+                <input
+                  id="login-api-key"
+                  className={`input ${fieldErrors.apiKey ? "input-error" : ""}`}
+                  placeholder="lst_xxxxxxxxxxxxxxxxxxxx"
+                  value={apiKey}
+                  onChange={(e) => {
+                    setApiKey(e.target.value);
+                    if (fieldErrors.apiKey) setFieldErrors({ ...fieldErrors, apiKey: "" });
+                  }}
+                />
+                {fieldErrors.apiKey ? (
+                  <div className="field-error">{fieldErrors.apiKey}</div>
+                ) : (
+                  <div className="field-hint">Menu yang tampil akan otomatis mengikuti izin divisi &amp; masa aktif API key.</div>
+                )}
+              </div>
+            )}
 
             <button className="btn btn-primary btn-lg" type="submit" disabled={submitting}>
               {submitting && <span className="spinner" />}

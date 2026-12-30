@@ -40,43 +40,48 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Operasional",
+    label: "Divisi Keuangan",
     items: [
-      { href: "/invoices", title: "Penjualan", icon: "sales", permission: "invoices.read" },
-      { href: "/customers", title: "Pelanggan", icon: "customers", permission: "customers.read" },
-      { href: "/vendors", title: "Pemasok", icon: "vendors", permission: "vendors.read" },
-      { href: "/projects", title: "Proyek", icon: "projects", permission: "projects.read" },
+      { href: "/finance", title: "Keuangan & GL", icon: "finance", permission: "finance.read" },
+      { href: "/invoices", title: "Faktur & Piutang", icon: "sales", permission: "invoices.read" },
       { href: "/expenses", title: "Pengeluaran", icon: "expenses", permission: "expenses.read" },
     ],
   },
   {
-    label: "Keuangan & Stok",
+    label: "Divisi Operasional",
     items: [
-      { href: "/finance", title: "Keuangan", icon: "finance", permission: "finance.read" },
+      { href: "/projects", title: "Proyek & Timesheet", icon: "projects", permission: "projects.read" },
+      { href: "/customers", title: "Pelanggan", icon: "customers", permission: "customers.read" },
+    ],
+  },
+  {
+    label: "Divisi Logistik & Aset",
+    items: [
       { href: "/procurement", title: "Pengadaan", icon: "procurement", permission: "procurement.read" },
-      { href: "/inventory", title: "Stok Barang", icon: "inventory", permission: "inventory.read" },
+      { href: "/inventory", title: "Inventaris", icon: "inventory", permission: "inventory.read" },
+      { href: "/vendors", title: "Pemasok", icon: "vendors", permission: "vendors.read" },
       { href: "/assets", title: "Aset", icon: "assets", permission: "assets.read" },
     ],
   },
   {
-    label: "SDM & Penjualan",
+    label: "Divisi SDM & CRM",
     items: [
-      { href: "/hr", title: "Karyawan", icon: "hr", permission: "hr.read" },
+      { href: "/hr", title: "Karyawan (HR)", icon: "hr", permission: "hr.read" },
       { href: "/crm", title: "CRM & Prospek", icon: "crm", permission: "crm.read" },
     ],
   },
   {
-    label: "Sistem",
+    label: "Divisi Sistem & IT",
     items: [
       {
         href: "/users",
-        title: "Pengguna & Site",
+        title: "Pengguna, Role & API Key",
         icon: "customers",
         permission: "users.read",
       },
       {
         href: "/settings",
-        title: "Pengaturan",
+        title: "Pengaturan & Webhook",
         icon: "settings",
         anyOfPermissions: ["org.manage", "audit.read"],
       },

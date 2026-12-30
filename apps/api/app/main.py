@@ -27,6 +27,7 @@ from app.modules import (
     vendors,
     webhooks,
 )
+from app.platform import api_keys as platform_api_keys
 from app.platform import router as platform_router
 
 
@@ -34,6 +35,7 @@ def import_all_models() -> None:
     """Ensure every tenant SQLAlchemy model is registered on Base.metadata."""
     _ = (
         platform_router,
+        platform_api_keys,
         customers,
         vendors,
         finance,
@@ -107,6 +109,7 @@ def create_app() -> FastAPI:
         }
 
     application.include_router(platform_router.router)
+    application.include_router(platform_api_keys.router)
     application.include_router(customers.router)
     application.include_router(vendors.router)
     application.include_router(finance.router)

@@ -289,4 +289,42 @@ def test_multi_site_user_management(client: TestClient):
     )
 
 
+def test_api_key_division_scoping_and_revoke(client: TestClient):
+    reg = _register(client, "KeyScoped Corp", "owner@keyscoped.test")
+    h = {"Authorization": f"Bearer {reg['access_token']}"}
+
+    # Create Finance-only API key expiring in 30 days
+    ak = client.post(
+        "/api/v1/api-keys",
+        headers=h,
+        json={
+            "name": "Key Divisi Keuangan",
+            "division": "keuangan",
+            "expires_in_days": 30,
+        },
+    )
+    assert ak.status_code == 201, ak.text
+    raw_key = ak.json()["raw_key"]
+    key_id = ak.json()["id"]
+    assert raw_key.startswith("lst_")
+
+    # Authenticate via X-API-Key header
+    hk = {"X-API-Key": raw_key}
+    assert client.get("/api/v1/auth/me", headers=hk).status_code == 200
+    assert client.get("/api/v1/finance/accounts", headers=hk).status_code == 200
+
+    # Forbidden outside Finance division (e.g. HR & Inventory & Settings users)
+    assert client.get("/api/v1/hr/employees", headers=hk).status_code == 403
+    assert client.get("/api/v1/inventory/products", headers=hk).status_code == 403
+    assert client.get("/api/v1/users", headers=hk).status_code == 403
+
+    # Authenticate via Bearer lst_... also works (for /login with API key!)
+    assert client.get("/api/v1/invoices", headers={"Authorization": f"Bearer {raw_key}"}).status_code == 200
+
+    # Revoke immediately blocks access
+    assert client.post(f"/api/v1/api-keys/{key_id}/revoke", headers=h).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=hk).status_code == 401
+
+
+
 
