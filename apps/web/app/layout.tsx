@@ -6,6 +6,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "LST Business Suite",
   description: "Modular ERP-first business platform",
+  icons: {
+    icon: "/images/lst-one-logo.png",
+    shortcut: "/images/lst-one-logo.png",
+    apple: "/images/lst-one-logo.png",
+  },
 };
 
 export default function RootLayout({

@@ -84,7 +84,7 @@ function KpiCard({
   label: string;
   value: string;
   badgeText: string;
-  badgeVariant: "green" | "amber" | "blue" | "red";
+  badgeVariant: "neutral" | "green" | "amber" | "blue" | "red";
   progressPercent: number;
 }) {
   const clamped = Math.max(0, Math.min(100, progressPercent));
@@ -529,7 +529,7 @@ export default function DashboardPage() {
                 label="Penjualan"
                 value={formatMoney(totalBilled, currency)}
                 badgeText={totalBilled > 0 ? `Tertagih ${collectionPct}%` : "Belum ada"}
-                badgeVariant={totalBilled > 0 && collectionPct >= 50 ? "green" : "blue"}
+                badgeVariant={totalBilled > 0 ? (collectionPct >= 50 ? "green" : "blue") : "neutral"}
                 progressPercent={totalBilled > 0 ? collectionPct : 0}
               />
               <KpiCard
@@ -537,7 +537,7 @@ export default function DashboardPage() {
                 label="Pesanan"
                 value={String(totalOrdersCount)}
                 badgeText={`${dashboard.counts.purchase_orders} PO`}
-                badgeVariant={totalOrdersCount > 0 ? "blue" : "amber"}
+                badgeVariant={totalOrdersCount > 0 ? "blue" : "neutral"}
                 progressPercent={totalOrdersCount > 0 ? Math.min(100, totalOrdersCount * 10) : 0}
               />
               <KpiCard
@@ -545,7 +545,7 @@ export default function DashboardPage() {
                 label="Pengeluaran"
                 value={formatMoney(totalExpenses, currency)}
                 badgeText={totalExpenses > 0 ? `${expenseRatioPct}% omzet` : "Nihil"}
-                badgeVariant={expenseRatioPct > 80 ? "amber" : "green"}
+                badgeVariant={totalExpenses > 0 ? (expenseRatioPct > 80 ? "amber" : "green") : "neutral"}
                 progressPercent={totalExpenses > 0 ? Math.max(12, expenseRatioPct) : 0}
               />
               <KpiCard
@@ -553,11 +553,13 @@ export default function DashboardPage() {
                 label="Pelanggan"
                 value={String(dashboard.counts.customers)}
                 badgeText={
-                  canReadCustomers && dashboard.counts.customers > 0
-                    ? `${activeCustomersCount} Aktif`
-                    : "Terdaftar"
+                  dashboard.counts.customers > 0
+                    ? canReadCustomers
+                      ? `${activeCustomersCount} Aktif`
+                      : "Terdaftar"
+                    : "Kosong"
                 }
-                badgeVariant={dashboard.counts.customers > 0 ? "green" : "blue"}
+                badgeVariant={dashboard.counts.customers > 0 ? "green" : "neutral"}
                 progressPercent={
                   dashboard.counts.customers > 0
                     ? canReadCustomers

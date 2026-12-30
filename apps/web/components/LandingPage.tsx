@@ -4,14 +4,31 @@ import React from "react";
 import Link from "next/link";
 import { BrandingProfile } from "@/lib/auth";
 
-export function BrandLogoMark({ size = 34, dark = false }: { size?: number; dark?: boolean }) {
-  const src = dark ? "/images/lst-logo-dark.webp" : "/images/lst-logo.webp";
+export function BrandLogoMark({
+  size = 34,
+  logoUrl,
+  alt = "LST One Logo",
+}: {
+  size?: number;
+  dark?: boolean;
+  logoUrl?: string | null;
+  alt?: string;
+}) {
+  const src = logoUrl || "/images/lst-one-logo.png";
   return (
     <img
       src={src}
-      alt="LST Logo"
+      alt={alt}
+      width={size}
       height={size}
-      style={{ height: size, width: "auto", objectFit: "contain", display: "block" }}
+      style={{
+        height: size,
+        width: size,
+        borderRadius: 6,
+        objectFit: "contain",
+        display: "block",
+        flexShrink: 0,
+      }}
     />
   );
 }

@@ -116,12 +116,35 @@ export function AppShell({
   const { theme, toggleTheme } = useTheme();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [tabletCollapsed, setTabletCollapsed] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [activePopover, setActivePopover] = useState<"notif" | "help" | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("lst_sidebar_collapsed");
+      if (saved === "true") {
+        setSidebarHidden(true);
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  const toggleDesktopSidebar = () => {
+    setSidebarHidden((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("lst_sidebar_collapsed", String(next));
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
+  };
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.is_read).length,
@@ -232,7 +255,7 @@ export function AppShell({
         <div className="erp-header-left">
           <button
             type="button"
-            className="erp-header-icon-btn erp-mobile-only focus-on-primary"
+            className="erp-header-icon-btn erp-mobile-only"
             aria-label={mobileOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -242,50 +265,32 @@ export function AppShell({
 
           <button
             type="button"
-            className="erp-header-icon-btn erp-tablet-only focus-on-primary"
-            aria-label={tabletCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
-            aria-pressed={tabletCollapsed}
-            onClick={() => setTabletCollapsed((prev) => !prev)}
+            className="erp-header-icon-btn erp-desktop-only"
+            aria-label={sidebarHidden ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
+            aria-pressed={sidebarHidden}
+            title={sidebarHidden ? "Tampilkan sidebar" : "Sembunyikan sidebar"}
+            onClick={toggleDesktopSidebar}
           >
             <ErpIcon name="collapse" size={18} />
           </button>
 
-          <Link href="/" className="erp-brand-link focus-on-primary">
-            {branding.logo_url ? (
-              <img
-                src={branding.logo_url}
-                alt={appName}
-                width={32}
-                height={32}
-                style={{
-                  borderRadius: 6,
-                  objectFit: "contain",
-                  background: "#FFFFFF",
-                  padding: 2,
-                  flexShrink: 0,
-                }}
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: "rgba(255, 255, 255, 0.2)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "0.8rem",
-                  fontWeight: 700,
-                  flexShrink: 0,
-                }}
-              >
-                {getInitials(appName)}
-              </span>
-            )}
+          <Link href="/" className="erp-brand-link">
+            <img
+              src={branding.logo_url || "/images/lst-one-logo.png"}
+              alt={organization?.name || appName}
+              width={30}
+              height={30}
+              style={{
+                borderRadius: 6,
+                objectFit: "contain",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
+                padding: 2,
+                flexShrink: 0,
+              }}
+            />
             <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {appName}
+              {organization?.name || appName}
             </span>
           </Link>
         </div>
@@ -359,22 +364,18 @@ export function AppShell({
         <div className="erp-header-right">
           <button
             type="button"
-            className="erp-header-icon-btn focus-on-primary"
+            className="erp-header-icon-btn"
             aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
             title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
             onClick={toggleTheme}
           >
-            {theme === "dark" ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            )}
+            <ErpIcon name={theme === "dark" ? "sun" : "moon"} size={18} />
           </button>
 
           <div className="erp-popover-anchor">
             <button
               type="button"
-              className="erp-header-icon-btn focus-on-primary"
+              className="erp-header-icon-btn"
               aria-label="Notifikasi"
               aria-expanded={activePopover === "notif"}
               onClick={() => {
@@ -397,7 +398,7 @@ export function AppShell({
               <div className="erp-popover" role="dialog" aria-label="Notifikasi ruang kerja" style={{ width: 310 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                   <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>Notifikasi ({unreadCount})</div>
-                  <Link href="/settings#webhooks" style={{ fontSize: "0.75rem", color: "#007b91", fontWeight: 600 }} onClick={() => setActivePopover(null)}>
+                  <Link href="/settings#webhooks" style={{ fontSize: "0.75rem", color: "var(--color-primary)", fontWeight: 600 }} onClick={() => setActivePopover(null)}>
                     Atur Webhook
                   </Link>
                 </div>
@@ -424,7 +425,7 @@ export function AppShell({
                             <button
                               type="button"
                               onClick={() => void markRead(n.id)}
-                              style={{ border: "none", background: "transparent", color: "#007b91", fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", padding: 0 }}
+                              style={{ border: "none", background: "transparent", color: "var(--color-primary)", fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", padding: 0 }}
                             >
                               Tandai
                             </button>
@@ -445,7 +446,7 @@ export function AppShell({
           <div className="erp-popover-anchor">
             <button
               type="button"
-              className="erp-header-icon-btn focus-on-primary"
+              className="erp-header-icon-btn"
               aria-label="Bantuan"
               aria-expanded={activePopover === "help"}
               onClick={() => setActivePopover((prev) => (prev === "help" ? null : "help"))}
@@ -486,25 +487,12 @@ export function AppShell({
               {getInitials(user.full_name)}
             </span>
             <div className="erp-user-meta" style={{ lineHeight: 1.25 }}>
-              <div style={{ fontSize: "0.82rem", fontWeight: 600 }}>{user.full_name}</div>
-              <div style={{ fontSize: "0.72rem", opacity: 0.88 }}>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>{user.full_name}</div>
+              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
                 {user.roles[0] || "Pengguna"}
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="erp-header-logout"
-            title="Keluar dari akun"
-            onClick={async () => {
-              await logout();
-              router.push("/login");
-            }}
-          >
-            <ErpIcon name="logout" size={15} />
-            <span>Keluar</span>
-          </button>
         </div>
       </header>
 
@@ -518,7 +506,7 @@ export function AppShell({
         <aside
           aria-label="Navigasi utama"
           className={`erp-sidebar ${mobileOpen ? "is-mobile-open" : ""} ${
-            tabletCollapsed ? "is-collapsed" : ""
+            sidebarHidden ? "is-hidden-desktop" : ""
           }`}
         >
           <nav style={{ display: "flex", flexDirection: "column", gap: 14 }}>

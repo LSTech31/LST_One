@@ -67,7 +67,7 @@ export default function LoginPage() {
     <div className="auth-page">
       <div className="auth-hero">
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-          <BrandLogoMark size={34} dark />
+          <BrandLogoMark size={34} dark logoUrl={branding.logo_url} alt={branding.app_name || "LST One"} />
           <span style={{ fontSize: "0.75rem", color: "#67e8f9", fontWeight: 600 }}>Business Suite</span>
         </Link>
         <div style={{ maxWidth: 460 }}>
@@ -85,7 +85,7 @@ export default function LoginPage() {
       <div className="auth-form-pane">
         <div className="auth-card">
           <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1rem" }}>
-            <BrandLogoMark size={32} />
+            <BrandLogoMark size={32} logoUrl={branding.logo_url} alt={branding.app_name || "LST One"} />
             <div>
               <h1 style={{ margin: 0, fontSize: "1.35rem" }}>Sign in</h1>
               <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.82rem" }}>
