@@ -1189,3 +1189,45 @@ html.dark .btn:not(.btn-primary):not(.btn-accent):not(.btn-danger) {
   background: rgba(239, 68, 68, 0.85);
   border-color: rgba(239, 68, 68, 0.9);
 }
+
+/* === Smooth Global UI Transitions === */
+@keyframes lst-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lst-animate-in,
+.erp-main > *,
+.card {
+  animation: lst-fade-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card,
+.kpi-card,
+.erp-nav-link,
+.btn,
+.erp-header-icon-btn,
+.erp-header-logout,
+.table tbody tr {
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.erp-nav-link:hover {
+  transform: translateX(3px);
+}

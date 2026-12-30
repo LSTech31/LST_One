@@ -50,6 +50,9 @@ PERMISSION_CATALOG: list[tuple[str, str, str]] = [
     ("kanban.configure", "kanban", "Configure kanban stages, tags/labels, divisions, and sprints"),
     ("analytics.read", "analytics", "View executive dashboards and reports"),
     ("analytics.export", "analytics", "Export analytics reports"),
+    ("chatbot.use", "chatbot", "Use the permission-aware workspace chatbot"),
+    ("chatbot.scope.workspace", "chatbot", "Query entire workspace (HQ) scope instead of branch only"),
+    ("chatbot.configure", "chatbot", "Configure AI model endpoint and chatbot settings"),
 ]
 
 DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
@@ -99,6 +102,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
         "assets.read",
         "assets.write",
         "hr.read",
+        "chatbot.use",
         "analytics.read",
     ],
     "Employee": [
@@ -110,6 +114,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
         "expenses.write",
         "assets.read",
         "hr.read",
+        "chatbot.use",
         "documents.read",
         "documents.write",
     ],
@@ -119,6 +124,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
         "customers.write",
         "crm.read",
         "crm.write",
+        "chatbot.use",
         "projects.read",
         "invoices.read",
         "analytics.read",

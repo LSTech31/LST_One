@@ -36,6 +36,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Ringkasan",
     items: [
       { href: "/", title: "Beranda", icon: "home" },
+      { href: "/assistant", title: "Asisten AI", icon: "help", permission: "chatbot.use" },
       { href: "/analytics", title: "Laporan", icon: "analytics", permission: "analytics.read" },
     ],
   },

@@ -380,6 +380,51 @@ def test_kanban_permissions_and_owner_superuser(client: TestClient):
     assert client.post(f"/api/v1/kanban/tickets/{tk_id}/comments", headers=h_emp, json={"comment_type": "note", "body": "Progress update!"}).status_code == 201
 
 
+def test_chatbot_permission_firewall_and_config(client: TestClient):
+    reg = _register(client, "BotCorp", "owner@botcorp.test")
+    h_owner = {"Authorization": f"Bearer {reg['access_token']}"}
+
+    # Owner configures single AI model endpoint
+    cfg = client.put(
+        "/api/v1/chatbot/config",
+        headers=h_owner,
+        json={"provider_name": "openai-compat", "base_url": "", "model_name": "lst-erp-v1", "is_enabled": True},
+    )
+    assert cfg.status_code == 200
+    assert cfg.json()["model_name"] == "lst-erp-v1"
+
+    # Owner asks about inventory (allowed) -> returns interactive table
+    r_owner = client.post("/api/v1/chatbot/ask", headers=h_owner, json={"message": "Cek stok inventaris barang"})
+    assert r_owner.status_code == 200
+    assert r_owner.json()["payload"]["kind"] == "answer"
+    assert r_owner.json()["scope"] == "workspace"
+
+    # Create a logistics-only API key (no hr.read!)
+    ak = client.post(
+        "/api/v1/api-keys",
+        headers=h_owner,
+        json={"name": "Logistik Bot Key", "division": "logistik", "permissions": ["org.read", "inventory.read", "chatbot.use"]},
+    )
+    assert ak.status_code == 201
+    h_log = {"X-API-Key": ak.json()["raw_key"]}
+
+    # Logistics asks about inventory -> ALLOWED (branch scope!)
+    ok_inv = client.post("/api/v1/chatbot/ask", headers=h_log, json={"message": "Lihat stok barang gudang"})
+    assert ok_inv.status_code == 200
+    assert ok_inv.json()["payload"]["kind"] == "answer"
+    assert ok_inv.json()["scope"] == "branch"
+
+    # Logistics asks about employee/HR data -> REFUSED!
+    denied_hr = client.post("/api/v1/chatbot/ask", headers=h_log, json={"message": "Tampilkan data karyawan dan gaji"})
+    assert denied_hr.status_code == 200
+    assert denied_hr.json()["payload"]["kind"] == "refused"
+    assert "hr.read" in denied_hr.json()["payload"]["missing_permissions"]
+
+    # Logistics cannot change model config -> 403
+    assert client.put("/api/v1/chatbot/config", headers=h_log, json={"model_name": "hack"}).status_code == 403
+
+
+
 
 
 

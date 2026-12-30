@@ -15,6 +15,7 @@ from app.core.logging import RequestContextMiddleware, configure_logging
 from app.modules import (
     analytics,
     assets,
+    chatbot,
     crm,
     customers,
     expenses,
@@ -49,6 +50,7 @@ def import_all_models() -> None:
         hr,
         crm,
         kanban,
+        chatbot,
         analytics,
         webhooks,
         control_plane_module,
@@ -124,6 +126,7 @@ def create_app() -> FastAPI:
     application.include_router(hr.router)
     application.include_router(crm.router)
     application.include_router(kanban.router)
+    application.include_router(chatbot.router)
     application.include_router(analytics.router)
     application.include_router(webhooks.router)
     application.include_router(control_plane_module.router)
