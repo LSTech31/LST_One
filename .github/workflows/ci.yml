@@ -69,7 +69,7 @@ jobs:
               else
                 BACKEND="true"
                 FRONTEND="true"
-                REASON="Initial commit or unavailable base SHA — running both suites"
+                REASON="Initial commit or unavailable base SHA - running both suites"
               fi
             fi
 
@@ -101,7 +101,7 @@ jobs:
               elif [[ "${FRONTEND}" == "true" ]]; then
                 REASON="Only frontend (apps/web) changed"
               else
-                REASON="Docs-only or non-runtime changes — no test suite required"
+                REASON="Docs-only or non-runtime changes - no test suite required"
               fi
             fi
           fi
@@ -123,36 +123,22 @@ jobs:
     if: needs.detect-changes.outputs.backend == 'true'
     runs-on: [self-hosted, erp]
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/api
-    env:
-      APP_ENV: test
-      DEPLOYMENT_MODE: self_hosted
-      SECRET_KEY: ci-test-only-secret-key-not-for-production
-      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python virtual environment & install dependencies
+      - name: Run Pytest suite in Python 3.12 container
         shell: bash
         run: |
           set -euo pipefail
-          if command -v uv >/dev/null 2>&1; then
-            uv venv .venv
-            uv pip install --python .venv/bin/python -r requirements.txt
-          else
-            python3 -m venv .venv
-            .venv/bin/pip install --upgrade pip
-            .venv/bin/pip install -r requirements.txt
-          fi
-
-      - name: Run Pytest suite
-        shell: bash
-        run: |
-          set -euo pipefail
-          .venv/bin/pytest -v
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/apps/api:/src:ro" \
+            -e APP_ENV=test \
+            -e DEPLOYMENT_MODE=self_hosted \
+            -e SECRET_KEY=ci-test-only-secret-key-not-for-production \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            python:3.12-slim \
+            bash -lc "set -euo pipefail && cp -r /src /tmp/api && cd /tmp/api && pip install --no-cache-dir -q -r requirements.txt && pytest -v -o cache_dir=/tmp/pytest_cache"
 
   test-frontend:
     name: Frontend Checks & Tests (Next.js)
@@ -160,33 +146,19 @@ jobs:
     if: needs.detect-changes.outputs.frontend == 'true'
     runs-on: [self-hosted, erp]
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/web
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Run typecheck, tests, and build in Node 22 container
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f package-lock.json ]]; then
-            npm ci
-          else
-            npm install
-          fi
-
-      - name: TypeScript typecheck
-        run: npm run typecheck
-
-      - name: Run frontend unit tests
-        run: npm test
-
-      - name: Production build check
-        run: npm run build
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/apps/web:/src:ro" \
+            -e NEXT_TELEMETRY_DISABLED=1 \
+            node:22-alpine \
+            sh -lc "set -eu && cp -r /src /tmp/web && cd /tmp/web && rm -rf node_modules .next && if [ -f package-lock.json ]; then npm ci; else npm install; fi && npm run typecheck && npm test && npm run build"
 
   ci-gate:
     name: CI Quality Gate
