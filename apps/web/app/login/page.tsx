@@ -3,14 +3,14 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BrandLogoMark, DashboardPreviewSvg } from "@/components/LandingPage";
+import { BrandLogoMark } from "@/components/LandingPage";
 import { useAuth } from "@/lib/auth";
 import { ApiError, clearTokens, setTokens } from "@/lib/api";
 import { isValidEmail } from "@/lib/validation";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, refreshSession, branding } = useAuth();
+  const { login, refreshSession } = useAuth();
   const [mode, setMode] = useState<"email" | "api-key">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,119 +64,110 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-hero">
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-          <BrandLogoMark size={34} dark logoUrl={branding.logo_url} alt={branding.app_name || "LST One"} />
-          <span style={{ fontSize: "0.75rem", color: "#67e8f9", fontWeight: 600 }}>Business Suite</span>
+    <main className="auth-page">
+      <div className="auth-card">
+        <Link href="/" className="auth-brand" aria-label="LST Business Suite, Beranda">
+          <BrandLogoMark size={36} logoUrl="/images/lst-one-logo.png" alt="LST Business Suite" />
+          <span className="auth-brand-name">LST Business Suite</span>
         </Link>
-        <div style={{ maxWidth: 460 }}>
-          <h2 style={{ fontSize: "2rem", lineHeight: 1.2, margin: "0 0 0.75rem", letterSpacing: "-0.02em" }}>
-            Welcome back to your command center.
-          </h2>
-          <p style={{ color: "#cbd5e1", lineHeight: 1.6, margin: "0 0 1.75rem" }}>
-            {branding.login_headline}
-          </p>
-          <DashboardPreviewSvg />
+
+        <div className="auth-heading">
+          <h1>Sign in</h1>
+          <p>Masuk dengan email atau API key divisi</p>
         </div>
-        <div style={{ fontSize: "0.76rem", color: "#94a3b8" }}>{branding.footer_text}</div>
-      </div>
 
-      <div className="auth-form-pane">
-        <div className="auth-card">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "1rem" }}>
-            <BrandLogoMark size={32} logoUrl={branding.logo_url} alt={branding.app_name || "LST One"} />
-            <div>
-              <h1 style={{ margin: 0, fontSize: "1.35rem" }}>Sign in</h1>
-              <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.82rem" }}>
-                Masuk dengan Email atau API Key divisi
-              </p>
-            </div>
-          </div>
+        <div className="auth-tabs" role="group" aria-label="Metode masuk">
+          <button
+            type="button"
+            className={`btn btn-sm auth-tab ${mode === "email" ? "btn-primary" : ""}`}
+            aria-pressed={mode === "email"}
+            onClick={() => { setMode("email"); setError(null); setFieldErrors({}); }}
+          >
+            Email &amp; Password
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm auth-tab ${mode === "api-key" ? "btn-primary" : ""}`}
+            aria-pressed={mode === "api-key"}
+            onClick={() => { setMode("api-key"); setError(null); setFieldErrors({}); }}
+          >
+            API Key Divisi
+          </button>
+        </div>
 
-          <div style={{ display: "flex", gap: "0.4rem", marginBottom: "1rem" }}>
-            <button type="button" className={`btn btn-sm ${mode === "email" ? "btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => { setMode("email"); setError(null); setFieldErrors({}); }}>
-              Email &amp; Password
-            </button>
-            <button type="button" className={`btn btn-sm ${mode === "api-key" ? "btn-primary" : ""}`} style={{ flex: 1 }} onClick={() => { setMode("api-key"); setError(null); setFieldErrors({}); }}>
-              API Key Divisi
-            </button>
-          </div>
+        {error && <div className="alert alert-error">{error}</div>}
 
-          {error && <div className="alert alert-error">{error}</div>}
-
-          <form onSubmit={handleSubmit} noValidate className="grid">
-            {mode === "email" ? (
-              <>
-                <div>
-                  <label className="label" htmlFor="login-email">Work email</label>
-                  <input
-                    id="login-email"
-                    className={`input ${fieldErrors.email ? "input-error" : ""}`}
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@company.com"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: "" });
-                    }}
-                  />
-                  {fieldErrors.email && <div className="field-error">{fieldErrors.email}</div>}
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="login-password">Password</label>
-                  <input
-                    id="login-password"
-                    className={`input ${fieldErrors.password ? "input-error" : ""}`}
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (fieldErrors.password) setFieldErrors({ ...fieldErrors, password: "" });
-                    }}
-                  />
-                  {fieldErrors.password && <div className="field-error">{fieldErrors.password}</div>}
-                </div>
-              </>
-            ) : (
+        <form onSubmit={handleSubmit} noValidate className="grid auth-form">
+          {mode === "email" ? (
+            <>
               <div>
-                <label className="label" htmlFor="login-api-key">API Key (per Divisi / Custom)</label>
+                <label className="label" htmlFor="login-email">Work email</label>
                 <input
-                  id="login-api-key"
-                  className={`input ${fieldErrors.apiKey ? "input-error" : ""}`}
-                  placeholder="lst_xxxxxxxxxxxxxxxxxxxx"
-                  value={apiKey}
+                  id="login-email"
+                  className={`input ${fieldErrors.email ? "input-error" : ""}`}
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  value={email}
                   onChange={(e) => {
-                    setApiKey(e.target.value);
-                    if (fieldErrors.apiKey) setFieldErrors({ ...fieldErrors, apiKey: "" });
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: "" });
                   }}
                 />
-                {fieldErrors.apiKey ? (
-                  <div className="field-error">{fieldErrors.apiKey}</div>
-                ) : (
-                  <div className="field-hint">Menu yang tampil akan otomatis mengikuti izin divisi &amp; masa aktif API key.</div>
-                )}
+                {fieldErrors.email && <div className="field-error">{fieldErrors.email}</div>}
               </div>
-            )}
 
-            <button className="btn btn-primary btn-lg" type="submit" disabled={submitting}>
-              {submitting && <span className="spinner" />}
-              {submitting ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
+              <div>
+                <label className="label" htmlFor="login-password">Password</label>
+                <input
+                  id="login-password"
+                  className={`input ${fieldErrors.password ? "input-error" : ""}`}
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) setFieldErrors({ ...fieldErrors, password: "" });
+                  }}
+                />
+                {fieldErrors.password && <div className="field-error">{fieldErrors.password}</div>}
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="label" htmlFor="login-api-key">API Key (per Divisi / Custom)</label>
+              <input
+                id="login-api-key"
+                className={`input ${fieldErrors.apiKey ? "input-error" : ""}`}
+                placeholder="lst_xxxxxxxxxxxxxxxxxxxx"
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  if (fieldErrors.apiKey) setFieldErrors({ ...fieldErrors, apiKey: "" });
+                }}
+              />
+              {fieldErrors.apiKey ? (
+                <div className="field-error">{fieldErrors.apiKey}</div>
+              ) : (
+                <div className="field-hint">Menu yang tampil akan otomatis mengikuti izin divisi &amp; masa aktif API key.</div>
+              )}
+            </div>
+          )}
 
-          <p style={{ marginTop: "1.25rem", fontSize: "0.84rem", color: "var(--muted)", textAlign: "center" }}>
-            New organization?{" "}
-            <Link href="/register" style={{ color: "var(--brand-primary)", fontWeight: 600 }}>
-              Create workspace
-            </Link>
-          </p>
-        </div>
+          <button className="btn btn-primary btn-lg auth-submit" type="submit" disabled={submitting}>
+            {submitting && <span className="spinner" />}
+            {submitting ? "Signing in..." : "Sign in"}
+          </button>
+        </form>
+
+        <p className="auth-footer">
+          New organization?{" "}
+          <Link href="/register" className="auth-link">
+            Create workspace
+          </Link>
+        </p>
       </div>
-    </div>
+    </main>
   );
 }

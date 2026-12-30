@@ -482,7 +482,7 @@ export default function HelpPage() {
       >
         <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
           <Link href="/" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <BrandLogoMark size={30} dark />
+            <BrandLogoMark size={30} />
             <span style={{ color: "#67e8f9", fontSize: "0.78rem", fontWeight: 600 }}>Pusat Bantuan ERP</span>
           </Link>
           <div style={{ display: "flex", gap: "0.6rem" }}>
