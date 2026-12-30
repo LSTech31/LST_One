@@ -19,7 +19,7 @@ from app.modules.assets import Asset
 from app.modules.crm import Lead, Opportunity
 from app.modules.customers import Customer
 from app.modules.expenses import Expense
-from app.modules.hr import Employee, LeaveRequest
+from app.modules.hr import AttendanceRecord, Employee, LeaveRequest
 from app.modules.inventory import Product, get_stock_on_hand
 from app.modules.invoicing import Invoice
 from app.modules.kanban import KanbanTicket
@@ -105,7 +105,16 @@ OFF_TOPIC_PATTERNS = (
 )
 
 DOMAIN_RULES: list[tuple[str, str, str, tuple[str, ...]]] = [
-    ("hr", "hr.read", "SDM (HR)", ("karyawan", "employee", "pegawai", "gaji", "salary", "cuti", "leave", "absen", "hr", "sdm", "tim", "staf")),
+    (
+        "hr",
+        "hr.read",
+        "SDM (HR)",
+        (
+            "karyawan", "employee", "pegawai", "gaji", "salary", "cuti", "leave",
+            "absen", "kehadiran", "attendance", "hadir", "masuk", "bekerja",
+            "kerja", "shift", "clock", "hr", "sdm", "tim", "staf", "lembur",
+        ),
+    ),
     ("inventory", "inventory.read", "Logistik & Inventaris", ("stok", "stock", "inventaris", "inventory", "barang", "produk", "gudang", "warehouse", "sku", "restock", "habis", "menipis")),
     ("procurement", "procurement.read", "Pengadaan", ("pengadaan", "procurement", "po ", "purchase order", "pemasok", "vendor", "supplier", "grn", "belanja")),
     ("finance", "finance.read", "Keuangan", ("jurnal", "journal", "neraca", "balance sheet", "laba rugi", "pnl", "buku besar", "akun", "keuangan", "finance", "kas", "profit", "margin", "analisa", "analisis", "kondisi")),
@@ -213,12 +222,29 @@ def _build_reasoning_response(
         "currency": cur,
     }
 
-    # HR domain reasoning
+    # HR domain reasoning (including today's attendance & active leave)
     if "hr" in matched_keys:
+        today = date.today()
         stmt = select(Employee).where(Employee.organization_id == org_id)
         if scope == "branch" and ctx.branch_id:
             stmt = stmt.where(Employee.branch_id == ctx.branch_id)
-        emps = db.scalars(stmt.order_by(Employee.full_name).limit(15)).all()
+        emps = db.scalars(stmt.order_by(Employee.full_name).limit(20)).all()
+        emp_map = {e.id: e for e in emps}
+
+        today_att = db.scalars(
+            select(AttendanceRecord).where(
+                AttendanceRecord.organization_id == org_id,
+                AttendanceRecord.work_date == today,
+            )
+        ).all()
+        active_leaves_today = db.scalars(
+            select(LeaveRequest).where(
+                LeaveRequest.organization_id == org_id,
+                LeaveRequest.status == "approved",
+                LeaveRequest.start_date <= today,
+                LeaveRequest.end_date >= today,
+            )
+        ).all()
         pending_leaves = len(
             db.scalars(
                 select(LeaveRequest.id).where(
@@ -226,18 +252,71 @@ def _build_reasoning_response(
                 )
             ).all()
         )
-        data_snapshot["hr"] = {"employee_count": len(emps), "pending_leaves": pending_leaves}
-        if pending_leaves > 0:
-            insights.append(f"Ada {pending_leaves} pengajuan cuti menunggu persetujuan. Prioritaskan review agar jadwal tim tetap terjaga.")
+        present_ids = {a.employee_id for a in today_att if a.status in ("present", "late", "remote")}
+        leave_ids = {lv.employee_id for lv in active_leaves_today}
+        present_names = [emp_map[eid].full_name for eid in present_ids if eid in emp_map]
+        leave_names = [emp_map[eid].full_name for eid in leave_ids if eid in emp_map]
+
+        data_snapshot["hr"] = {
+            "today": str(today),
+            "employee_count": len(emps),
+            "present_today_count": len(today_att),
+            "present_today": present_names,
+            "on_approved_leave_today": leave_names,
+            "pending_leaves": pending_leaves,
+            "roster": [
+                {"code": e.employee_code, "name": e.full_name, "job_title": e.job_title, "status": e.status}
+                for e in emps
+            ],
+        }
+
+        if today_att:
+            insights.append(
+                f"Hari ini ({today}), tercatat {len(today_att)} karyawan sudah absen masuk"
+                + (f": {', '.join(present_names[:5])}." if present_names else ".")
+            )
+        elif emps:
+            insights.append(
+                f"Belum ada catatan absensi (clock-in) untuk hari ini ({today}). "
+                f"Tercatat {len(emps)} karyawan aktif dalam daftar tim"
+                + (f" ({len(leave_names)} sedang cuti)." if leave_names else ".")
+            )
         else:
-            insights.append(f"Tercatat {len(emps)} karyawan aktif tanpa antrean cuti tertunda.")
-        blocks.append({"type": "kpis", "items": [{"label": "Karyawan Aktif", "value": str(len(emps))}, {"label": "Cuti Pending", "value": str(pending_leaves)}]})
+            insights.append(f"Belum ada data karyawan aktif maupun absensi untuk hari ini ({today}).")
+
+        if pending_leaves > 0:
+            insights.append(f"Ada {pending_leaves} pengajuan cuti menunggu persetujuan.")
+
         blocks.append({
-            "type": "table",
-            "title": "Daftar Karyawan",
-            "columns": ["Kode", "Nama", "Jabatan", "Status"],
-            "rows": [[e.employee_code, e.full_name, e.job_title, e.status] for e in emps],
+            "type": "kpis",
+            "items": [
+                {"label": "Hadir Hari Ini", "value": str(len(today_att))},
+                {"label": "Karyawan Aktif", "value": str(len(emps))},
+                {"label": "Cuti Pending", "value": str(pending_leaves)},
+            ],
         })
+        if today_att:
+            blocks.append({
+                "type": "table",
+                "title": f"Kehadiran Hari Ini ({today})",
+                "columns": ["Nama", "Jabatan", "Clock In", "Status"],
+                "rows": [
+                    [
+                        emp_map[a.employee_id].full_name if a.employee_id in emp_map else str(a.employee_id)[:8],
+                        emp_map[a.employee_id].job_title if a.employee_id in emp_map else "-",
+                        a.clock_in.strftime("%H:%M") if a.clock_in else "-",
+                        a.status,
+                    ]
+                    for a in today_att
+                ],
+            })
+        else:
+            blocks.append({
+                "type": "table",
+                "title": "Daftar Karyawan Aktif",
+                "columns": ["Kode", "Nama", "Jabatan", "Status"],
+                "rows": [[e.employee_code, e.full_name, e.job_title, e.status] for e in emps],
+            })
 
     # Inventory domain reasoning
     if "inventory" in matched_keys:
@@ -347,11 +426,28 @@ def _build_reasoning_response(
         insights.append(f"Tercatat {len(assets)} aset tetap terdaftar.")
         blocks.append({"type": "table", "title": "Daftar Aset", "columns": ["Tag", "Nama", "Kategori", "Status"], "rows": [[a.asset_tag, a.name, a.category, a.status] for a in assets]})
 
+    # If no specific keyword matched, still assemble a compact permission-filtered
+    # company snapshot so an external LLM can answer natural phrasing freely.
     if not blocks:
+        today = date.today()
+        if "hr.read" in ctx.permissions:
+            emp_cnt = len(db.scalars(select(Employee.id).where(Employee.organization_id == org_id)).all())
+            att_cnt = len(db.scalars(select(AttendanceRecord.id).where(AttendanceRecord.organization_id == org_id, AttendanceRecord.work_date == today)).all())
+            data_snapshot["hr_summary"] = {"employees": emp_cnt, "attendance_today": att_cnt, "date": str(today)}
+        if "inventory.read" in ctx.permissions:
+            prod_cnt = len(db.scalars(select(Product.id).where(Product.organization_id == org_id)).all())
+            data_snapshot["inventory_summary"] = {"products": prod_cnt}
+        if "kanban.read" in ctx.permissions:
+            tk_cnt = len(db.scalars(select(KanbanTicket.id).where(KanbanTicket.organization_id == org_id)).all())
+            data_snapshot["kanban_summary"] = {"tickets": tk_cnt}
+        if "invoices.read" in ctx.permissions:
+            inv_cnt = len(db.scalars(select(Invoice.id).where(Invoice.organization_id == org_id)).all())
+            data_snapshot["invoices_summary"] = {"invoices": inv_cnt}
+
         allowed_divs = _allowed_division_labels(ctx.permissions)
         insights.append(
-            f"Halo {ctx.user.full_name}! Saya siap menganalisa data {ctx.organization.name} ({branch_name or scope_label}). "
-            "Coba tanyakan analisa stok menipis, rasio piutang faktur, progres Kanban, atau rekap karyawan sesuai izin Anda."
+            f"Pertanyaan \"{query.strip()}\" belum cocok dengan kata kunci analisa internal (belum ada model LLM eksternal yang diatur). "
+            "Untuk jawaban natural bebas di setiap prompt, aktifkan endpoint OpenAI-compatible di tab Pengaturan Model & Guardrail."
         )
         blocks.append({"type": "list", "title": "Cakupan Data yang Dapat Dianalisa", "items": allowed_divs or ["Akses dasar"]})
 
@@ -406,7 +502,12 @@ def _call_external_llm_with_reasoning(
             if 200 <= resp.status_code < 300:
                 data = resp.json()
                 text = data["choices"][0]["message"]["content"]
-                tokens = int(data.get("usage", {}).get("total_tokens", 0) or 0)
+                raw_tokens = data.get("usage", {}).get("total_tokens")
+                if isinstance(raw_tokens, int) and raw_tokens > 0:
+                    tokens = raw_tokens
+                else:
+                    # Fallback estimate when provider omits usage metadata
+                    tokens = max(1, (len(sys_prompt) + len(str(snapshot)) + len(query) + len(text)) // 4)
                 return text, tokens
     except Exception:
         return None, 0
