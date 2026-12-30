@@ -326,5 +326,60 @@ def test_api_key_division_scoping_and_revoke(client: TestClient):
     assert client.get("/api/v1/auth/me", headers=hk).status_code == 401
 
 
+def test_kanban_permissions_and_owner_superuser(client: TestClient):
+    reg = _register(client, "Kanban Corp", "owner@kanban.test")
+    h_owner = {"Authorization": f"Bearer {reg['access_token']}"}
+
+    # Owner superuser automatically has kanban.* permissions
+    cfg = client.get("/api/v1/kanban/config", headers=h_owner)
+    assert cfg.status_code == 200
+    assert len(cfg.json()["stages"]) == 10
+
+    # Owner adds a custom tag
+    tag = client.post("/api/v1/kanban/tags", headers=h_owner, json={"name": "urgent-ops", "color": "#dc2626"})
+    assert tag.status_code == 201
+
+    # Owner creates an Employee user (only kanban.read, NOT kanban.create)
+    roles = client.get("/api/v1/roles", headers=h_owner).json()
+    emp_role_id = next(r["id"] for r in roles if r["name"] == "Employee")
+    emp = client.post(
+        "/api/v1/users",
+        headers=h_owner,
+        json={
+            "full_name": "Staff Worker",
+            "email": "staff@kanban.test",
+            "password": "StaffPassword123!",
+            "role_ids": [emp_role_id],
+        },
+    )
+    assert emp.status_code == 201
+    emp_id = emp.json()["id"]
+
+    # Owner creates a ticket assigned to Staff Worker
+    tk = client.post(
+        "/api/v1/kanban/tickets",
+        headers=h_owner,
+        json={
+            "subject": "[ Configuration ] Setup Runner",
+            "stage_key": "code_review",
+            "manhours": "2.00",
+            "project_name": "Maintenance",
+            "assignee_id": emp_id,
+            "labels": ["urgent-ops"],
+        },
+    )
+    assert tk.status_code == 201
+    tk_id = tk.json()["id"]
+
+    # Employee logs in: can read assigned ticket & add comment, CANNOT create ticket or configure tags
+    login_emp = client.post("/api/v1/auth/login", json={"email": "staff@kanban.test", "password": "StaffPassword123!"})
+    h_emp = {"Authorization": f"Bearer {login_emp.json()['access_token']}"}
+    assert len(client.get("/api/v1/kanban/tickets", headers=h_emp).json()) == 1
+    assert client.post("/api/v1/kanban/tickets", headers=h_emp, json={"subject": "Forbidden"}).status_code == 403
+    assert client.post("/api/v1/kanban/tags", headers=h_emp, json={"name": "hack"}).status_code == 403
+    assert client.post(f"/api/v1/kanban/tickets/{tk_id}/comments", headers=h_emp, json={"comment_type": "note", "body": "Progress update!"}).status_code == 201
+
+
+
 
 

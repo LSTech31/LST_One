@@ -22,6 +22,7 @@ from app.modules import (
     hr,
     inventory,
     invoicing,
+    kanban,
     procurement,
     projects,
     vendors,
@@ -47,6 +48,7 @@ def import_all_models() -> None:
         assets,
         hr,
         crm,
+        kanban,
         analytics,
         webhooks,
         control_plane_module,
@@ -121,6 +123,7 @@ def create_app() -> FastAPI:
     application.include_router(assets.router)
     application.include_router(hr.router)
     application.include_router(crm.router)
+    application.include_router(kanban.router)
     application.include_router(analytics.router)
     application.include_router(webhooks.router)
     application.include_router(control_plane_module.router)

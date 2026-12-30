@@ -17,10 +17,14 @@ from app.platform.models import (
     Membership,
     Organization,
     Permission,
+    Role,
     RolePermission,
     User,
     UserRole,
 )
+from app.platform.permissions import PERMISSION_CATALOG
+
+ALL_PERMISSION_KEYS: frozenset[str] = frozenset(k for k, _, _ in PERMISSION_CATALOG)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -37,6 +41,17 @@ class AuthContext:
 
 
 def _load_user_permissions(db: Session, user_id: uuid.UUID, org_id: uuid.UUID) -> frozenset[str]:
+    role_names = set(
+        db.scalars(
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == user_id, UserRole.organization_id == org_id)
+        ).all()
+    )
+    # Owner is superuser inside their organization and automatically inherits all permissions
+    if "Owner" in role_names:
+        return ALL_PERMISSION_KEYS
+
     stmt = (
         select(Permission.key)
         .join(RolePermission, RolePermission.permission_id == Permission.id)
@@ -134,7 +149,7 @@ def get_auth_context(
     if not org or org.status != "active":
         raise ForbiddenError("Organization is not active.")
 
-    permissions = _load_user_permissions(db, user_id, org_id)
+    permissions = ALL_PERMISSION_KEYS if user.is_platform_admin else _load_user_permissions(db, user_id, org_id)
     return AuthContext(
         user=user,
         organization=org,

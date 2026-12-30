@@ -50,6 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Divisi Operasional",
     items: [
+      { href: "/kanban", title: "Kanban & Tugas", icon: "projects", permission: "kanban.read" },
       { href: "/projects", title: "Proyek & Timesheet", icon: "projects", permission: "projects.read" },
       { href: "/customers", title: "Pelanggan", icon: "customers", permission: "customers.read" },
     ],
