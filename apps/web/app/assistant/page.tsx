@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { MarkdownText } from "@/components/MarkdownText";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -91,6 +92,7 @@ export default function AssistantPage() {
   const [showInfo, setShowInfo] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [cfg, setCfg] = useState<BotConfig>({
     provider_name: "builtin",
@@ -652,7 +654,11 @@ export default function AssistantPage() {
                               </div>
                             )}
 
-                            <div style={{ fontSize: "0.9rem", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>{m.content}</div>
+                            {isUser ? (
+                              <div style={{ fontSize: "0.9rem", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.content}</div>
+                            ) : (
+                              <MarkdownText content={m.content} />
+                            )}
 
                             {m.payload?.blocks && m.payload.blocks.length > 0 && (
                               <div className="grid" style={{ gap: "0.85rem", marginTop: "0.95rem" }}>
@@ -787,6 +793,28 @@ export default function AssistantPage() {
                               >
                                 {tok} tok
                               </span>
+                            )}
+                            {!isUser && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(m.content).then(() => {
+                                    setCopiedId(m.id);
+                                    setTimeout(() => setCopiedId((prev) => (prev === m.id ? null : prev)), 1800);
+                                  }).catch(() => {});
+                                }}
+                                style={{
+                                  background: "transparent",
+                                  border: "none",
+                                  padding: "0 4px",
+                                  cursor: "pointer",
+                                  fontSize: "0.7rem",
+                                  color: copiedId === m.id ? "#047857" : "var(--text-muted)",
+                                  fontWeight: copiedId === m.id ? 600 : 400,
+                                }}
+                              >
+                                {copiedId === m.id ? "Tersalin" : "Salin"}
+                              </button>
                             )}
                             {m.created_at && <span>{formatTime(m.created_at)}</span>}
                           </div>
