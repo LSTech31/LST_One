@@ -453,6 +453,7 @@ def _build_reasoning_response(
 
     return " ".join(insights), {
         "kind": "answer",
+        "matched_domains": bool(matched_keys),
         "scope": scope,
         "scope_label": branch_name or scope_label,
         "allowed_divisions": _allowed_division_labels(ctx.permissions),
@@ -470,29 +471,35 @@ def _call_external_llm_with_reasoning(
     query: str,
     snapshot: dict[str, Any],
     fallback_text: str,
-) -> tuple[str | None, int]:
+    has_matched_domains: bool = True,
+) -> tuple[str | None, int, str | None]:
     if not cfg.base_url or not cfg.api_key:
-        return None, 0
+        return None, 0, None
     endpoint = cfg.base_url.rstrip("/")
     if not endpoint.endswith("/chat/completions"):
         endpoint = f"{endpoint}/chat/completions"
 
     sys_prompt = cfg.system_prompt or (
-        f"Anda adalah asisten analis ERP cerdas untuk workspace '{ctx.organization.name}' (cakupan: {scope_label}). "
+        f"Anda adalah asisten analis ERP cerdas dan ramah untuk workspace '{ctx.organization.name}' (cakupan: {scope_label}). "
         f"Penanya: {ctx.user.full_name}. "
-        "Berikan analisa singkat, tajam, dan actionable dalam Bahasa Indonesia berdasarkan DATA JSON di bawah. "
-        "JANGAN mengarang angka di luar JSON. Jika pertanyaan di luar topik ERP bisnis, tolak dengan sopan."
+        "Jawab secara natural, singkat, jelas, dan actionable dalam Bahasa Indonesia berdasarkan DATA_JSON di bawah. "
+        "Untuk sapaan (seperti 'hai'/'halo'), balas dengan ramah dan singkat. "
+        "JANGAN mengarang angka di luar DATA_JSON. Jika pertanyaan di luar topik ERP bisnis (selain sapaan), tolak dengan sopan."
     )
+    context_block = f"{sys_prompt}\n\nDATA_JSON:\n{snapshot}"
+    if has_matched_domains and fallback_text:
+        context_block += f"\n\nRINGKASAN_AWAL:\n{fallback_text}"
+
     max_tok = max(120, min(int(cfg.max_tokens_per_reply or 450), 1200))
     try:
-        with httpx.Client(timeout=10.0) as client:
+        with httpx.Client(timeout=35.0) as client:
             resp = client.post(
                 endpoint,
                 headers={"Authorization": f"Bearer {cfg.api_key}", "Content-Type": "application/json"},
                 json={
                     "model": cfg.model_name,
                     "messages": [
-                        {"role": "system", "content": f"{sys_prompt}\n\nDATA_JSON:\n{snapshot}\n\nRINGKASAN_AWAL:\n{fallback_text}"},
+                        {"role": "system", "content": context_block},
                         {"role": "user", "content": query},
                     ],
                     "max_tokens": max_tok,
@@ -501,17 +508,21 @@ def _call_external_llm_with_reasoning(
             )
             if 200 <= resp.status_code < 300:
                 data = resp.json()
-                text = data["choices"][0]["message"]["content"]
+                choice_msg = data["choices"][0]["message"]
+                text = (choice_msg.get("content") or "").strip()
+                if not text:
+                    return None, 0, "Respons model kosong (kemungkinan token habis untuk reasoning)"
                 raw_tokens = data.get("usage", {}).get("total_tokens")
                 if isinstance(raw_tokens, int) and raw_tokens > 0:
                     tokens = raw_tokens
                 else:
-                    # Fallback estimate when provider omits usage metadata
-                    tokens = max(1, (len(sys_prompt) + len(str(snapshot)) + len(query) + len(text)) // 4)
-                return text, tokens
-    except Exception:
-        return None, 0
-    return None, 0
+                    tokens = max(1, (len(context_block) + len(query) + len(text)) // 4)
+                return text, tokens, None
+            return None, 0, f"HTTP {resp.status_code}"
+    except httpx.TimeoutException:
+        return None, 0, "Timeout (>35s)"
+    except Exception as exc:
+        return None, 0, type(exc).__name__
 
 
 class ChatbotConfigUpdate(BaseModel):
@@ -733,25 +744,36 @@ def ask_chatbot(
         if cfg and cfg.is_enabled and cfg.base_url and cfg.api_key:
             used = _refresh_daily_usage(cfg)
             if used < cfg.daily_token_limit:
-                llm_reply, tokens = _call_external_llm_with_reasoning(
+                has_matched = bool(answer_payload.get("matched_domains"))
+                llm_reply, tokens, llm_err = _call_external_llm_with_reasoning(
                     cfg,
                     ctx,
                     branch_name or scope_label,
                     payload.message,
                     answer_payload.get("snapshot", {}),
                     answer_text,
+                    has_matched_domains=has_matched,
                 )
                 if llm_reply:
                     answer_text = llm_reply
                     answer_payload["source"] = cfg.model_name
                     answer_payload["tokens_used"] = tokens
                     cfg.tokens_used_today = used + tokens
+                    if not has_matched:
+                        answer_payload["blocks"] = []
+                elif llm_err:
+                    answer_payload["guardrail"] = "llm_error"
+                    answer_text = (
+                        f"[Model {cfg.provider_name} ({cfg.model_name}) gagal merespons: {llm_err}. "
+                        f"Silakan coba kirim ulang.]"
+                    )
             else:
                 answer_payload["guardrail"] = "token_budget_reached"
                 answer_text = f"[Kuota token harian tercapai - menggunakan analisa internal gratis] {answer_text}"
 
-    # Remove internal snapshot before persisting/sending to browser
+    # Remove internal fields before persisting/sending to browser
     answer_payload.pop("snapshot", None)
+    answer_payload.pop("matched_domains", None)
 
     bot_msg = ChatbotMessage(
         organization_id=ctx.organization.id,

@@ -175,10 +175,14 @@ export default function AssistantPage() {
     setMessages((prev) => [...prev, optimistic]);
     setSending(true);
     try {
-      const reply = await apiFetch<ChatMsg>("/api/v1/chatbot/ask", {
-        method: "POST",
-        body: JSON.stringify({ message: q }),
-      });
+      const reply = await apiFetch<ChatMsg>(
+        "/api/v1/chatbot/ask",
+        {
+          method: "POST",
+          body: JSON.stringify({ message: q }),
+        },
+        45000
+      );
       setMessages((prev) => [...prev, reply]);
       if ((reply.payload?.tokens_used ?? 0) > 0) {
         setCtx((prev) =>
