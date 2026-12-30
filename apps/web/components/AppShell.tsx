@@ -63,6 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
         icon: "settings",
         anyOfPermissions: ["org.manage", "audit.read"],
       },
+      { href: "/help", title: "Panduan & Bantuan", icon: "help" },
     ],
   },
 ];
@@ -359,6 +360,11 @@ export function AppShell({
                   <li>Menu di sisi kiri disesuaikan otomatis dengan hak akses peran Anda.</li>
                   <li>Tekan tombol Esc untuk menutup panel atau menu seluler.</li>
                 </ul>
+                <div style={{ marginTop: 10 }}>
+                  <Link href="/help" className="btn btn-sm btn-primary" style={{ width: "100%", textAlign: "center" }} onClick={() => setActivePopover(null)}>
+                    Buka Pusat Bantuan Lengkap
+                  </Link>
+                </div>
               </div>
             )}
           </div>

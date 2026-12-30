@@ -994,10 +994,10 @@ input:disabled,
 
 .auth-hero {
   background:
-    radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--brand-primary, #1E3A8A) 55%, transparent), transparent 55%),
-    radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--brand-accent, #0F766E) 45%, transparent), transparent 55%),
-    #0b1120;
-  color: #f8fafc;
+    radial-gradient(circle at 20% 20%, rgba(0, 171, 201, 0.28), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(34, 211, 238, 0.16), transparent 55%),
+    linear-gradient(180deg, #061320 0%, #0f1f2c 100%);
+  color: #f1f5f9;
   padding: 3rem;
   display: flex;
   flex-direction: column;

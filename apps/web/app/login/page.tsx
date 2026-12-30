@@ -48,8 +48,8 @@ export default function LoginPage() {
     <div className="auth-page">
       <div className="auth-hero">
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-          <BrandLogoMark size={36} />
-          <span style={{ fontWeight: 800, fontSize: "1.1rem" }}>{branding.app_name}</span>
+          <BrandLogoMark size={34} dark />
+          <span style={{ fontSize: "0.75rem", color: "#67e8f9", fontWeight: 600 }}>Business Suite</span>
         </Link>
         <div style={{ maxWidth: 460 }}>
           <h2 style={{ fontSize: "2rem", lineHeight: 1.2, margin: "0 0 0.75rem", letterSpacing: "-0.02em" }}>
