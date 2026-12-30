@@ -88,6 +88,7 @@ export default function AssistantPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -136,8 +137,10 @@ export default function AssistantPage() {
   }, [user, canConfigure]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, sending]);
+    if (messages.length > 0 || sending) {
+      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [messages.length, sending]);
 
   const tokenStats = useMemo(() => {
     const used = ctx?.tokens_used_today ?? cfg.tokens_used_today ?? 0;
@@ -239,34 +242,34 @@ export default function AssistantPage() {
         </div>
       }
     >
-      <div className="grid" style={{ gap: "1rem" }}>
+      <div style={{ display: "grid", gap: "1rem", width: "100%" }}>
         {msg && <div className="alert alert-success">{msg}</div>}
         {err && <div className="alert alert-error">{err}</div>}
 
         {tab === "chat" && (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "minmax(260px, 300px) minmax(0, 1fr)",
-              gap: "1rem",
-              alignItems: "start",
-            }}
-          >
-            {/* Left Context & Guardrail Sidebar */}
-            <aside className="grid" style={{ gap: "0.85rem", position: "sticky", top: 76 }}>
-              {/* Scope Identity Card */}
+          <div style={{ display: "grid", gap: "1rem", width: "100%" }}>
+            {/* Spacious Top Context Strip (replaces cramped left sidebar) */}
+            <div
+              className="card"
+              style={{
+                background: "linear-gradient(135deg, #061320 0%, #0f2537 100%)",
+                color: "#f1f5f9",
+                border: "1px solid rgba(34, 211, 238, 0.25)",
+                padding: "0.95rem 1.25rem",
+                display: "grid",
+                gap: "0.85rem",
+              }}
+            >
               <div
-                className="card"
                 style={{
-                  background: "linear-gradient(155deg, #061320 0%, #0f2537 100%)",
-                  color: "#f1f5f9",
-                  border: "1px solid rgba(34, 211, 238, 0.25)",
-                  padding: "1rem",
-                  display: "grid",
-                  gap: "0.75rem",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "1rem",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                   <div
                     style={{
                       width: 40,
@@ -288,161 +291,153 @@ export default function AssistantPage() {
                     </svg>
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.9rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {ctx?.organization_name ?? "Workspace"}
-                    </div>
-                    <div style={{ fontSize: "0.74rem", color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {ctx?.scope_label ?? "Memuat cakupan..."}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  <span
-                    style={{
-                      fontSize: "0.69rem",
-                      padding: "3px 9px",
-                      borderRadius: 999,
-                      background: ctx?.scope === "workspace" ? "#00abc9" : "#d97706",
-                      color: "#061320",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {ctx?.scope === "workspace" ? "HQ (Workspace)" : "Scope Cabang"}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "0.69rem",
-                      padding: "3px 9px",
-                      borderRadius: 999,
-                      background: "rgba(255,255,255,0.1)",
-                      color: "#cbd5e1",
-                      fontWeight: 500,
-                    }}
-                  >
-                    {ctx?.model_name ?? "lst-erp-assistant"}
-                  </span>
-                </div>
-
-                {/* Daily Token Budget Bar */}
-                <div style={{ display: "grid", gap: 5, paddingTop: 4, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "#cbd5e1" }}>
-                    <span>Kuota Token Harian</span>
-                    <span style={{ fontWeight: 700 }}>{tokenStats.pct}%</span>
-                  </div>
-                  <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
-                    <div
-                      style={{
-                        height: "100%",
-                        width: `${tokenStats.pct}%`,
-                        background: tokenStats.color,
-                        borderRadius: 999,
-                        transition: "width 0.3s ease",
-                      }}
-                    />
-                  </div>
-                  <div style={{ fontSize: "0.69rem", color: "#94a3b8" }}>
-                    {tokenStats.used.toLocaleString("id-ID")} / {tokenStats.limit.toLocaleString("id-ID")} token
-                  </div>
-                </div>
-              </div>
-
-              {/* Allowed Divisions Card */}
-              <div className="card" style={{ padding: "0.9rem", display: "grid", gap: "0.6rem" }}>
-                <div style={{ fontSize: "0.74rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)" }}>
-                  Akses Divisi Anda
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-                  {ctx && ctx.allowed_divisions.length > 0 ? (
-                    ctx.allowed_divisions.map((d) => (
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontWeight: 700, fontSize: "0.96rem" }}>
+                        {ctx?.organization_name ?? "Workspace"}
+                      </span>
                       <span
-                        key={d}
                         style={{
-                          fontSize: "0.71rem",
-                          padding: "3px 8px",
-                          borderRadius: 6,
-                          background: "rgba(0, 123, 145, 0.1)",
-                          color: "#007b91",
-                          border: "1px solid rgba(0, 123, 145, 0.22)",
-                          fontWeight: 600,
+                          fontSize: "0.69rem",
+                          padding: "2px 9px",
+                          borderRadius: 999,
+                          background: ctx?.scope === "workspace" ? "#00abc9" : "#d97706",
+                          color: "#061320",
+                          fontWeight: 700,
                         }}
                       >
-                        {d}
+                        {ctx?.scope === "workspace" ? "HQ (Workspace)" : "Scope Cabang"}
                       </span>
-                    ))
-                  ) : (
-                    <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>Akses dasar</span>
-                  )}
+                      <span
+                        style={{
+                          fontSize: "0.69rem",
+                          padding: "2px 9px",
+                          borderRadius: 999,
+                          background: "rgba(255,255,255,0.1)",
+                          color: "#cbd5e1",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {ctx?.model_name ?? "lst-erp-assistant"}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: 2 }}>
+                      {ctx?.scope_label ?? "Memuat cakupan..."} | Penanya: {ctx?.user_name ?? user?.full_name ?? "-"}
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              {/* Quick Analytical Prompts */}
-              <div className="card" style={{ padding: "0.9rem", display: "grid", gap: "0.5rem" }}>
-                <div style={{ fontSize: "0.74rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)" }}>
-                  Analisa Cepat
-                </div>
-                <div style={{ display: "grid", gap: 5 }}>
-                  {SMART_PROMPTS.map((p) => (
+                {/* Right compact budget + actions */}
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "1rem" }}>
+                  <div style={{ minWidth: 190, display: "grid", gap: 4 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "#cbd5e1" }}>
+                      <span>Kuota Token Harian</span>
+                      <span style={{ fontWeight: 700 }}>
+                        {tokenStats.used.toLocaleString("id-ID")} / {tokenStats.limit.toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <div style={{ height: 6, borderRadius: 999, background: "rgba(255,255,255,0.14)", overflow: "hidden" }}>
+                      <div
+                        style={{
+                          height: "100%",
+                          width: `${tokenStats.pct}%`,
+                          background: tokenStats.color,
+                          borderRadius: 999,
+                          transition: "width 0.3s ease",
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      key={p.label}
                       type="button"
                       className="btn btn-sm"
-                      disabled={sending}
-                      onClick={() => void sendQuery(p.query)}
+                      onClick={() => setShowInfo((v) => !v)}
                       style={{
-                        justifyContent: "flex-start",
-                        textAlign: "left",
-                        fontSize: "0.77rem",
-                        padding: "0.45rem 0.65rem",
+                        background: "rgba(255,255,255,0.08)",
+                        color: "#e2e8f0",
+                        border: "1px solid rgba(255,255,255,0.16)",
                       }}
                     >
-                      <span style={{ color: "#00abc9", fontWeight: 700, marginRight: 6 }}>+</span>
-                      {p.label}
+                      {showInfo ? "Tutup Info Akses" : "Info Akses & Guardrail"}
                     </button>
-                  ))}
+                    {messages.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={clearing}
+                        onClick={() => void handleClear()}
+                        style={{
+                          background: "rgba(239,68,68,0.15)",
+                          color: "#fecaca",
+                          border: "1px solid rgba(239,68,68,0.35)",
+                        }}
+                      >
+                        {clearing ? "Membersihkan..." : "Bersihkan Chat"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Guardrail Info */}
-              <div className="card" style={{ padding: "0.85rem", display: "grid", gap: "0.4rem", fontSize: "0.74rem", color: "var(--text-muted)" }}>
-                <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.76rem" }}>
-                  Proteksi Anti-Boros Token
+              {showInfo && (
+                <div
+                  style={{
+                    paddingTop: "0.75rem",
+                    borderTop: "1px solid rgba(255,255,255,0.1)",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                    fontSize: "0.76rem",
+                  }}
+                >
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                    <span style={{ color: "#94a3b8", fontWeight: 600 }}>Akses Divisi:</span>
+                    {ctx && ctx.allowed_divisions.length > 0 ? (
+                      ctx.allowed_divisions.map((d) => (
+                        <span
+                          key={d}
+                          style={{
+                            fontSize: "0.71rem",
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            background: "rgba(0, 171, 201, 0.16)",
+                            color: "#67e8f9",
+                            border: "1px solid rgba(34, 211, 238, 0.25)",
+                          }}
+                        >
+                          {d}
+                        </span>
+                      ))
+                    ) : (
+                      <span style={{ color: "#cbd5e1" }}>Akses dasar</span>
+                    )}
+                  </div>
+                  <div style={{ color: "#94a3b8" }}>
+                    Proteksi: Filter topik umum/jailbreak (0 tok) | Maks. {MAX_INPUT} karakter | Rate limit 15 req/menit
+                  </div>
                 </div>
-                <div>Filter topik umum &amp; jailbreak (0 token)</div>
-                <div>Batas input maksimal {MAX_INPUT} karakter</div>
-                <div>Rate limit 15 permintaan / menit</div>
-                {messages.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={clearing}
-                    onClick={() => void handleClear()}
-                    style={{ marginTop: 6, width: "100%" }}
-                  >
-                    {clearing ? "Membersihkan..." : "Bersihkan Riwayat Chat"}
-                  </button>
-                )}
-              </div>
-            </aside>
+              )}
+            </div>
 
-            {/* Right Modern Chat Canvas */}
+            {/* Full-Width Natural Flow Chat Area (NO inner scrollbar) */}
             <section
               className="card"
               style={{
                 padding: 0,
                 display: "flex",
                 flexDirection: "column",
-                minHeight: 620,
-                maxHeight: "calc(100vh - 170px)",
-                overflow: "hidden",
+                width: "100%",
               }}
             >
-              {/* Chat Header Strip */}
+              {/* Header Bar */}
               <div
                 style={{
-                  padding: "0.75rem 1.1rem",
+                  padding: "0.8rem 1.25rem",
                   borderBottom: "1px solid var(--border-subtle)",
                   display: "flex",
+                  flexWrap: "wrap",
                   justifyContent: "space-between",
                   alignItems: "center",
                   gap: 8,
@@ -458,41 +453,41 @@ export default function AssistantPage() {
                       display: "inline-block",
                     }}
                   />
-                  <span style={{ fontWeight: 600, fontSize: "0.86rem" }}>
+                  <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>
                     {ctx?.is_enabled === false ? "Asisten Nonaktif" : "Siap Menganalisa Data Real-time"}
                   </span>
                 </div>
                 <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
-                  Penanya: {ctx?.user_name ?? user?.full_name ?? "-"}
+                  Sumber token dihitung dari `usage.total_tokens` provider LLM (model internal = 0 token)
                 </span>
               </div>
 
-              {/* Scrollable Messages */}
+              {/* Message Stream - flows naturally with page scroll */}
               <div
                 style={{
-                  flex: 1,
-                  overflowY: "auto",
-                  padding: "1.1rem",
+                  padding: "1.5rem 1.25rem",
                   display: "flex",
                   flexDirection: "column",
-                  gap: "1rem",
+                  gap: "1.15rem",
+                  minHeight: 360,
                 }}
               >
                 {messages.length === 0 ? (
                   <div
                     style={{
                       margin: "auto",
-                      maxWidth: 520,
+                      width: "100%",
+                      maxWidth: 760,
                       textAlign: "center",
                       display: "grid",
-                      gap: "1rem",
-                      padding: "2rem 1rem",
+                      gap: "1.1rem",
+                      padding: "2rem 0.5rem",
                     }}
                   >
                     <div
                       style={{
-                        width: 56,
-                        height: 56,
+                        width: 58,
+                        height: 58,
                         borderRadius: 16,
                         margin: "0 auto",
                         background: "linear-gradient(135deg, rgba(0,171,201,0.16), rgba(0,123,145,0.22))",
@@ -509,20 +504,27 @@ export default function AssistantPage() {
                       </svg>
                     </div>
                     <div>
-                      <h3 style={{ margin: "0 0 6px", fontSize: "1.12rem" }}>Analis ERP Cerdas Workspace Anda</h3>
-                      <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
-                        Tanyakan kondisi stok, rasio piutang faktur, backlog Kanban, pengadaan, atau SDM. Setiap jawaban disaring otomatis sesuai izin divisi Anda dan dirancang hemat token.
+                      <h3 style={{ margin: "0 0 6px", fontSize: "1.2rem" }}>Analis ERP Cerdas Workspace Anda</h3>
+                      <p style={{ margin: "0 auto", maxWidth: 560, fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+                        Tanyakan kondisi stok, rasio piutang faktur, backlog Kanban, pengadaan, atau SDM. Setiap jawaban disaring otomatis sesuai izin divisi Anda dan tampil luas tanpa scroll bertumpuk.
                       </p>
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, textAlign: "left" }}>
-                      {SMART_PROMPTS.slice(0, 4).map((p) => (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                        gap: 10,
+                        textAlign: "left",
+                      }}
+                    >
+                      {SMART_PROMPTS.map((p) => (
                         <button
                           key={p.label}
                           type="button"
                           onClick={() => void sendQuery(p.query)}
                           style={{
-                            padding: "0.7rem 0.85rem",
-                            borderRadius: 10,
+                            padding: "0.85rem 1rem",
+                            borderRadius: 12,
                             border: "1px solid var(--border-subtle)",
                             background: "var(--bg-surface)",
                             cursor: "pointer",
@@ -530,8 +532,11 @@ export default function AssistantPage() {
                             transition: "border-color 0.2s ease, transform 0.15s ease",
                           }}
                         >
-                          <div style={{ fontWeight: 700, fontSize: "0.8rem", color: "var(--text-primary)", marginBottom: 2 }}>{p.label}</div>
-                          <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", lineHeight: 1.35 }}>{p.query}</div>
+                          <div style={{ fontWeight: 700, fontSize: "0.83rem", color: "var(--text-primary)", marginBottom: 4 }}>
+                            <span style={{ color: "#00abc9", marginRight: 6 }}>+</span>
+                            {p.label}
+                          </div>
+                          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: 1.4 }}>{p.query}</div>
                         </button>
                       ))}
                     </div>
@@ -550,7 +555,7 @@ export default function AssistantPage() {
                         className="lst-animate-in"
                         style={{
                           display: "flex",
-                          gap: 10,
+                          gap: 12,
                           justifyContent: isUser ? "flex-end" : "flex-start",
                           alignItems: "flex-start",
                         }}
@@ -558,8 +563,8 @@ export default function AssistantPage() {
                         {!isUser && (
                           <div
                             style={{
-                              width: 32,
-                              height: 32,
+                              width: 34,
+                              height: 34,
                               borderRadius: 10,
                               flexShrink: 0,
                               display: "flex",
@@ -587,10 +592,10 @@ export default function AssistantPage() {
                           </div>
                         )}
 
-                        <div style={{ maxWidth: isUser ? "74%" : "88%", display: "grid", gap: 4 }}>
+                        <div style={{ maxWidth: isUser ? "68%" : "92%", width: isUser ? "auto" : "100%", display: "grid", gap: 5 }}>
                           <div
                             style={{
-                              padding: "0.85rem 1rem",
+                              padding: "0.95rem 1.15rem",
                               borderRadius: isUser ? "14px 4px 14px 14px" : "4px 14px 14px 14px",
                               background: isUser
                                 ? "linear-gradient(135deg, #007b91, #006678)"
@@ -611,7 +616,7 @@ export default function AssistantPage() {
                                   display: "inline-flex",
                                   alignItems: "center",
                                   gap: 5,
-                                  fontSize: "0.68rem",
+                                  fontSize: "0.69rem",
                                   fontWeight: 700,
                                   textTransform: "uppercase",
                                   letterSpacing: "0.05em",
@@ -630,7 +635,7 @@ export default function AssistantPage() {
                               <div
                                 style={{
                                   display: "inline-block",
-                                  fontSize: "0.68rem",
+                                  fontSize: "0.69rem",
                                   fontWeight: 700,
                                   padding: "2px 8px",
                                   borderRadius: 999,
@@ -643,10 +648,10 @@ export default function AssistantPage() {
                               </div>
                             )}
 
-                            <div style={{ fontSize: "0.87rem", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.content}</div>
+                            <div style={{ fontSize: "0.9rem", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>{m.content}</div>
 
                             {m.payload?.blocks && m.payload.blocks.length > 0 && (
-                              <div className="grid" style={{ gap: "0.7rem", marginTop: "0.85rem" }}>
+                              <div className="grid" style={{ gap: "0.85rem", marginTop: "0.95rem" }}>
                                 {m.payload.blocks.map((b, idx) => {
                                   if (b.type === "kpis" && Array.isArray(b.items)) {
                                     const kpis = b.items as { label: string; value: string }[];
@@ -655,22 +660,22 @@ export default function AssistantPage() {
                                         key={idx}
                                         style={{
                                           display: "grid",
-                                          gridTemplateColumns: `repeat(${Math.min(3, kpis.length)}, minmax(0, 1fr))`,
-                                          gap: "0.6rem",
+                                          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                                          gap: "0.7rem",
                                         }}
                                       >
                                         {kpis.map((k) => (
                                           <div
                                             key={k.label}
                                             style={{
-                                              padding: "0.65rem 0.8rem",
+                                              padding: "0.75rem 0.9rem",
                                               borderRadius: 10,
                                               background: "var(--bg-surface)",
                                               border: "1px solid var(--border-subtle)",
                                             }}
                                           >
-                                            <div style={{ fontSize: "0.69rem", color: "var(--text-muted)", marginBottom: 2 }}>{k.label}</div>
-                                            <div style={{ fontSize: "1.02rem", fontWeight: 700, color: "var(--text-primary)" }}>{k.value}</div>
+                                            <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 3 }}>{k.label}</div>
+                                            <div style={{ fontSize: "1.08rem", fontWeight: 700, color: "var(--text-primary)" }}>{k.value}</div>
                                           </div>
                                         ))}
                                       </div>
@@ -682,18 +687,18 @@ export default function AssistantPage() {
                                         key={idx}
                                         className="table-wrap"
                                         style={{
-                                          padding: "0.7rem 0.8rem",
+                                          padding: "0.8rem 0.95rem",
                                           borderRadius: 10,
                                           background: "var(--bg-surface)",
                                           border: "1px solid var(--border-subtle)",
                                         }}
                                       >
                                         {b.title && (
-                                          <div style={{ fontWeight: 700, fontSize: "0.8rem", marginBottom: 6, color: "var(--text-primary)" }}>
+                                          <div style={{ fontWeight: 700, fontSize: "0.83rem", marginBottom: 8, color: "var(--text-primary)" }}>
                                             {b.title}
                                           </div>
                                         )}
-                                        <table className="table" style={{ fontSize: "0.79rem" }}>
+                                        <table className="table" style={{ fontSize: "0.82rem" }}>
                                           <thead>
                                             <tr>
                                               {b.columns.map((c) => (
@@ -727,14 +732,14 @@ export default function AssistantPage() {
                                       <div
                                         key={idx}
                                         style={{
-                                          padding: "0.75rem 0.85rem",
+                                          padding: "0.85rem 0.95rem",
                                           borderRadius: 10,
                                           background: "var(--bg-surface)",
                                           border: "1px solid var(--border-subtle)",
                                         }}
                                       >
                                         {b.title && (
-                                          <div style={{ fontWeight: 700, fontSize: "0.8rem", marginBottom: 6, color: "var(--text-primary)" }}>
+                                          <div style={{ fontWeight: 700, fontSize: "0.83rem", marginBottom: 8, color: "var(--text-primary)" }}>
                                             {b.title}
                                           </div>
                                         )}
@@ -754,14 +759,13 @@ export default function AssistantPage() {
                             )}
                           </div>
 
-                          {/* Reply metadata row */}
                           <div
                             style={{
                               display: "flex",
                               gap: 8,
                               alignItems: "center",
                               justifyContent: isUser ? "flex-end" : "flex-start",
-                              fontSize: "0.69rem",
+                              fontSize: "0.7rem",
                               color: "var(--text-muted)",
                               padding: "0 4px",
                             }}
@@ -770,7 +774,7 @@ export default function AssistantPage() {
                             {!isUser && (
                               <span
                                 style={{
-                                  padding: "1px 6px",
+                                  padding: "1px 7px",
                                   borderRadius: 999,
                                   background: tok > 0 ? "rgba(0,171,201,0.12)" : "rgba(16,185,129,0.12)",
                                   color: tok > 0 ? "#007b91" : "#047857",
@@ -787,8 +791,8 @@ export default function AssistantPage() {
                         {isUser && (
                           <div
                             style={{
-                              width: 32,
-                              height: 32,
+                              width: 34,
+                              height: 34,
                               borderRadius: 10,
                               flexShrink: 0,
                               display: "flex",
@@ -797,7 +801,7 @@ export default function AssistantPage() {
                               background: "#061320",
                               color: "#67e8f9",
                               fontWeight: 700,
-                              fontSize: "0.72rem",
+                              fontSize: "0.74rem",
                             }}
                           >
                             {userInitials}
@@ -809,11 +813,11 @@ export default function AssistantPage() {
                 )}
 
                 {sending && (
-                  <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: "0.84rem", color: "var(--text-muted)" }}>
                     <div
                       style={{
-                        width: 28,
-                        height: 28,
+                        width: 30,
+                        height: 30,
                         borderRadius: 8,
                         background: "rgba(0,171,201,0.12)",
                         display: "flex",
@@ -830,54 +834,79 @@ export default function AssistantPage() {
                 <div ref={endRef} />
               </div>
 
-              {/* Sticky Composer */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void sendQuery(input);
-                }}
+              {/* Quick Prompt Chips + Sticky Bottom Composer */}
+              <div
                 style={{
-                  padding: "0.85rem 1rem",
+                  position: "sticky",
+                  bottom: 0,
+                  padding: "0.85rem 1.25rem 1rem",
                   borderTop: "1px solid var(--border-subtle)",
                   background: "var(--bg-surface)",
                   display: "grid",
-                  gap: 6,
+                  gap: 8,
+                  zIndex: 10,
                 }}
               >
-                <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-                  <textarea
-                    ref={textareaRef}
-                    className="textarea"
-                    rows={1}
-                    maxLength={MAX_INPUT}
-                    placeholder="Tanya analisa bisnis workspace Anda (contoh: Analisa stok menipis atau rasio piutang)..."
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    style={{ resize: "none", minHeight: 42, maxHeight: 110, lineHeight: 1.45 }}
-                  />
-                  <button
-                    className="btn btn-primary"
-                    type="submit"
-                    disabled={sending || !input.trim() || ctx?.is_enabled === false}
-                    style={{ height: 42, paddingInline: "1.15rem", flexShrink: 0 }}
-                  >
-                    {sending ? "Proses..." : "Kirim"}
-                  </button>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                  <span>Tekan Enter untuk kirim, Shift+Enter untuk baris baru.</span>
-                  <span style={{ color: input.length > MAX_INPUT - 60 ? "#d97706" : "var(--text-muted)" }}>
-                    {input.length} / {MAX_INPUT}
-                  </span>
-                </div>
-              </form>
+                {messages.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {SMART_PROMPTS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={sending}
+                        onClick={() => void sendQuery(p.query)}
+                        style={{ fontSize: "0.74rem", padding: "0.28rem 0.65rem" }}
+                      >
+                        <span style={{ color: "#00abc9", fontWeight: 700, marginRight: 4 }}>+</span>
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void sendQuery(input);
+                  }}
+                  style={{ display: "grid", gap: 6 }}
+                >
+                  <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+                    <textarea
+                      ref={textareaRef}
+                      className="textarea"
+                      rows={1}
+                      maxLength={MAX_INPUT}
+                      placeholder="Tanya analisa bisnis workspace Anda (contoh: Analisa stok menipis atau rasio piutang)..."
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      style={{ resize: "none", minHeight: 44, maxHeight: 140, lineHeight: 1.5 }}
+                    />
+                    <button
+                      className="btn btn-primary"
+                      type="submit"
+                      disabled={sending || !input.trim() || ctx?.is_enabled === false}
+                      style={{ height: 44, paddingInline: "1.35rem", flexShrink: 0 }}
+                    >
+                      {sending ? "Proses..." : "Kirim"}
+                    </button>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.71rem", color: "var(--text-muted)" }}>
+                    <span>Tekan Enter untuk kirim, Shift+Enter untuk baris baru.</span>
+                    <span style={{ color: input.length > MAX_INPUT - 60 ? "#d97706" : "var(--text-muted)" }}>
+                      {input.length} / {MAX_INPUT}
+                    </span>
+                  </div>
+                </form>
+              </div>
             </section>
           </div>
         )}
 
         {tab === "settings" && canConfigure && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 680px) minmax(240px, 1fr)", gap: "1rem", alignItems: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 740px) minmax(240px, 1fr)", gap: "1rem", alignItems: "start" }}>
             <form
               className="card grid"
               style={{ gap: "0.95rem" }}
@@ -1032,7 +1061,7 @@ export default function AssistantPage() {
                 <div style={{ height: "100%", width: `${tokenStats.pct}%`, background: tokenStats.color, borderRadius: 999 }} />
               </div>
               <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
-                Saat kuota harian tercapai, asisten otomatis beralih ke mesin analisa internal (0 token) agar operasional tetap berjalan tanpa biaya berlebih.
+                Angka diambil dari field <code>usage.total_tokens</code> respons provider LLM (OpenAI / Ollama / LiteLLM / Gemini). Saat kuota harian tercapai, asisten otomatis beralih ke mesin analisa internal (0 token).
               </div>
             </aside>
           </div>
