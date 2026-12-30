@@ -39,6 +39,9 @@ class Product(Base, TimestampMixin):
     category_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), ForeignKey("product_categories.id", ondelete="SET NULL"), nullable=True
     )
+    default_vendor_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("vendors.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     sku: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     category_name: Mapped[str] = mapped_column(String(80), default="Umum", nullable=False)
@@ -190,6 +193,7 @@ class ProductCreate(BaseModel):
     sku: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=200)
     category_id: uuid.UUID | None = None
+    default_vendor_id: uuid.UUID | None = None
     category_name: str = Field(default="Umum", min_length=1, max_length=80)
     unit_of_measure: str = "pcs"
     min_stock: int = Field(default=5, ge=0)
@@ -208,6 +212,7 @@ class ProductCreate(BaseModel):
 class ProductUpdate(BaseModel):
     sku: str | None = Field(default=None, min_length=1, max_length=64)
     name: str | None = Field(default=None, min_length=1, max_length=200)
+    default_vendor_id: uuid.UUID | None = None
     category_name: str | None = Field(default=None, min_length=1, max_length=80)
     unit_of_measure: str | None = Field(default=None, min_length=1, max_length=32)
     min_stock: int | None = Field(default=None, ge=0)
@@ -223,6 +228,7 @@ class ProductOut(BaseModel):
     organization_id: uuid.UUID
     sku: str
     name: str
+    default_vendor_id: uuid.UUID | None = None
     category_name: str
     unit_of_measure: str
     min_stock: int
@@ -306,6 +312,7 @@ def create_product(
         sku=payload.sku.strip().upper(),
         name=payload.name.strip(),
         category_id=payload.category_id,
+        default_vendor_id=payload.default_vendor_id,
         category_name=payload.category_name.strip() or "Umum",
         unit_of_measure=payload.unit_of_measure.strip() or "pcs",
         min_stock=payload.min_stock,
@@ -502,6 +509,14 @@ def inventory_valuation(
     ctx: AuthContext = Depends(require_permissions("inventory.read")),
     db: Session = Depends(get_db),
 ) -> dict:
+    from app.modules.vendors import Vendor
+
+    vendor_map = {
+        v.id: v.name
+        for v in db.scalars(
+            select(Vendor).where(Vendor.organization_id == ctx.organization.id)
+        ).all()
+    }
     products = list(
         db.scalars(
             select(Product)
@@ -543,6 +558,8 @@ def inventory_valuation(
                 "product_id": str(p.id),
                 "sku": p.sku,
                 "name": p.name,
+                "default_vendor_id": str(p.default_vendor_id) if p.default_vendor_id else None,
+                "vendor_name": vendor_map.get(p.default_vendor_id) if p.default_vendor_id else None,
                 "category_name": p.category_name or "Umum",
                 "unit_of_measure": p.unit_of_measure,
                 "min_stock": p.min_stock,

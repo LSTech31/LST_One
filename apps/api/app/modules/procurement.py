@@ -15,6 +15,7 @@ from app.core.errors import BusinessRuleError, NotFoundError
 from app.core.validators import validate_currency_value
 from app.modules.finance import create_and_post_system_journal
 from app.modules.inventory import record_stock_movement
+from app.modules.webhooks import emit_event
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -337,6 +338,16 @@ def approve_po(
     if not po:
         raise NotFoundError("PurchaseOrder", po_id)
     po.status = "approved"
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="procurement.po.approved",
+        title=f"PO Disetujui: {po.number}",
+        message=f"Purchase Order senilai {po.currency} {po.total_amount} siap diterima di gudang.",
+        category="procurement",
+        data={"po_id": str(po.id), "number": po.number, "total": str(po.total_amount)},
+    )
     db.commit()
     db.refresh(po)
     return _serialize_po(db, po)
@@ -433,6 +444,16 @@ def receive_goods(
         action="procurement.grn.receive",
         resource_type="goods_receipt",
         resource_id=grn.id,
+    )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="procurement.grn.received",
+        title=f"Barang Diterima: {grn.number}",
+        message=f"GRN untuk {po.number} telah memperbarui stok gudang dan jurnal Persediaan/AP.",
+        category="inventory",
+        data={"grn_id": str(grn.id), "po_number": po.number},
     )
     db.commit()
     db.refresh(grn)

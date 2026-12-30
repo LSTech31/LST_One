@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.core.errors import BusinessRuleError, NotFoundError
 from app.core.validators import validate_currency_value
 from app.modules.finance import create_and_post_system_journal
+from app.modules.webhooks import emit_event
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -283,6 +284,16 @@ def issue_invoice(
         resource_id=inv.id,
         metadata={"journal_entry_id": str(je.id)},
     )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="invoice.issued",
+        title=f"Faktur Terbit: {inv.number}",
+        message=f"Total {inv.currency} {inv.total_amount} telah diterbitkan dan dijurnal ke Piutang Usaha.",
+        category="finance",
+        data={"invoice_id": str(inv.id), "number": inv.number, "total": str(inv.total_amount)},
+    )
     db.commit()
     db.refresh(inv)
     return _serialize_invoice(db, inv)
@@ -357,6 +368,16 @@ def record_payment(
         resource_type="invoice",
         resource_id=inv.id,
         metadata={"amount": str(amount), "new_status": inv.status},
+    )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="invoice.paid",
+        title=f"Pembayaran Diterima: {inv.number}",
+        message=f"Dibayar {inv.currency} {amount} (status: {inv.status}).",
+        category="finance",
+        data={"invoice_id": str(inv.id), "amount": str(amount), "status": inv.status},
     )
     db.commit()
     db.refresh(inv)

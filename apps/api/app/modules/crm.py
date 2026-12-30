@@ -15,6 +15,7 @@ from app.core.errors import NotFoundError
 from app.core.validators import validate_currency_value, validate_email_value
 from app.modules.customers import Customer
 from app.modules.projects import Project
+from app.modules.webhooks import emit_event
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -261,6 +262,16 @@ def convert_lead_to_customer(
         resource_id=lead.id,
         metadata={"customer_id": str(customer.id)},
     )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="crm.lead.converted",
+        title=f"Lead Dikonversi: {customer.name}",
+        message=f"Lead '{lead.name}' sekarang menjadi Pelanggan resmi ({customer.code}).",
+        category="crm",
+        data={"lead_id": str(lead.id), "customer_id": str(customer.id)},
+    )
     db.commit()
     return {"lead_id": str(lead.id), "customer_id": str(customer.id)}
 
@@ -372,6 +383,16 @@ def accept_quotation_create_project(
         resource_type="quotation",
         resource_id=q.id,
         metadata={"project_id": str(project.id)},
+    )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="crm.quotation.accepted",
+        title=f"Penawaran Diterima: {q.number}",
+        message=f"Proyek {project.code} otomatis dibuat dengan anggaran {q.currency} {q.total_amount}.",
+        category="crm",
+        data={"quotation_id": str(q.id), "project_id": str(project.id)},
     )
     db.commit()
     db.refresh(q)

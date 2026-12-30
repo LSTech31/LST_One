@@ -11,6 +11,8 @@ interface InventoryItem {
   product_id: string;
   sku: string;
   name: string;
+  default_vendor_id: string | null;
+  vendor_name: string | null;
   category_name: string;
   unit_of_measure: string;
   min_stock: number;
@@ -54,9 +56,16 @@ interface MovementRow {
   reason: string | null;
 }
 
+interface VendorOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
 const EMPTY_FORM = {
   sku: "",
   name: "",
+  default_vendor_id: "",
   category_name: "Umum",
   unit_of_measure: "pcs",
   min_stock: "5",
@@ -79,6 +88,7 @@ export default function InventoryPage() {
   const [data, setData] = useState<ValuationResponse | null>(null);
   const [warehouses, setWarehouses] = useState<WarehouseRow[]>([]);
   const [movements, setMovements] = useState<MovementRow[]>([]);
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -112,14 +122,16 @@ export default function InventoryPage() {
       const qs = new URLSearchParams();
       if (search.trim()) qs.set("search", search.trim());
       if (categoryFilter) qs.set("category", categoryFilter);
-      const [valRes, whRes, movRes] = await Promise.all([
+      const [valRes, whRes, movRes, vendRes] = await Promise.all([
         apiFetch<ValuationResponse>(`/api/v1/inventory/valuation?${qs.toString()}`),
         apiFetch<WarehouseRow[]>("/api/v1/inventory/warehouses"),
         apiFetch<MovementRow[]>("/api/v1/inventory/movements"),
+        apiFetch<VendorOption[]>("/api/v1/vendors").catch(() => []),
       ]);
       setData(valRes);
       setWarehouses(whRes);
       setMovements(movRes);
+      setVendors(vendRes);
       if (whRes.length > 0 && !stockWarehouseId) {
         setStockWarehouseId(whRes[0].id);
       }
@@ -199,6 +211,7 @@ export default function InventoryPage() {
     setForm({
       sku: item.sku,
       name: item.name,
+      default_vendor_id: item.default_vendor_id ?? "",
       category_name: item.category_name,
       unit_of_measure: item.unit_of_measure,
       min_stock: String(item.min_stock),
@@ -228,6 +241,7 @@ export default function InventoryPage() {
           body: JSON.stringify({
             sku: form.sku.trim(),
             name: form.name.trim(),
+            default_vendor_id: form.default_vendor_id || null,
             category_name: form.category_name.trim() || "Umum",
             unit_of_measure: form.unit_of_measure.trim() || "pcs",
             min_stock: Math.max(0, Number(form.min_stock) || 0),
@@ -243,6 +257,7 @@ export default function InventoryPage() {
           body: JSON.stringify({
             sku: form.sku.trim(),
             name: form.name.trim(),
+            default_vendor_id: form.default_vendor_id || null,
             category_name: form.category_name.trim() || "Umum",
             unit_of_measure: form.unit_of_measure.trim() || "pcs",
             min_stock: Math.max(0, Number(form.min_stock) || 0),
@@ -501,6 +516,7 @@ export default function InventoryPage() {
                     <th style={{ cursor: "pointer" }} onClick={() => toggleSort("sku")}>SKU</th>
                     <th style={{ cursor: "pointer" }} onClick={() => toggleSort("name")}>Nama Barang</th>
                     <th style={{ cursor: "pointer" }} onClick={() => toggleSort("category_name")}>Kategori</th>
+                    <th>Pemasok</th>
                     <th style={{ cursor: "pointer" }} onClick={() => toggleSort("on_hand")}>Stok</th>
                     <th>Min</th>
                     <th style={{ cursor: "pointer" }} onClick={() => toggleSort("location")}>Lokasi</th>
@@ -521,6 +537,7 @@ export default function InventoryPage() {
                         <td><strong>{item.sku}</strong></td>
                         <td>{item.name}</td>
                         <td><span className="badge badge-blue">{item.category_name}</span></td>
+                        <td style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>{item.vendor_name || "-"}</td>
                         <td>
                           <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                             {canWrite && <button type="button" className="btn btn-sm" style={{ padding: "2px 7px" }} onClick={() => void handleQuickAdjust(item, -1)}>-</button>}
@@ -667,6 +684,13 @@ export default function InventoryPage() {
               <div><label className="label">Kategori</label><input className="input" required placeholder="Elektronik" value={form.category_name} onChange={(e) => setForm({ ...form, category_name: e.target.value })} /></div>
             </div>
             <div><label className="label">Nama Barang</label><input className="input" required placeholder="Kabel LAN Cat6 10m" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+            <div>
+              <label className="label">Pemasok Default (Opsional)</label>
+              <select className="select" value={form.default_vendor_id} onChange={(e) => setForm({ ...form, default_vendor_id: e.target.value })}>
+                <option value="">-- Belum dipilih --</option>
+                {vendors.map((v) => <option key={v.id} value={v.id}>{v.code} - {v.name}</option>)}
+              </select>
+            </div>
             <div className="grid grid-3">
               <div><label className="label">Satuan</label><input className="input" required placeholder="pcs" value={form.unit_of_measure} onChange={(e) => setForm({ ...form, unit_of_measure: e.target.value })} /></div>
               <div><label className="label">Min Stok</label><input className="input" type="number" min={0} value={form.min_stock} onChange={(e) => setForm({ ...form, min_stock: e.target.value })} /></div>

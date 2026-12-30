@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.core.errors import BusinessRuleError, NotFoundError
 from app.core.validators import validate_currency_value
 from app.modules.finance import create_and_post_system_journal
+from app.modules.webhooks import emit_event
 from app.platform.audit import record_audit
 from app.platform.deps import AuthContext, require_permissions
 
@@ -165,6 +166,16 @@ def approve_expense(
         resource_id=exp.id,
         metadata={"journal_entry_id": str(je.id)},
     )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="expense.approved",
+        title=f"Pengeluaran Disetujui: {exp.category}",
+        message=f"{exp.currency} {exp.amount} - {exp.description[:100]}",
+        category="finance",
+        data={"expense_id": str(exp.id), "amount": str(exp.amount)},
+    )
     db.commit()
     db.refresh(exp)
     return exp
@@ -226,6 +237,16 @@ def reimburse_expense(
             ("2100", exp.amount, Decimal("0"), "Clear accrued expense payable"),
             ("1000", Decimal("0"), exp.amount, "Cash paid for reimbursement"),
         ],
+    )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="expense.reimbursed",
+        title=f"Reimburse Selesai: {exp.category}",
+        message=f"{exp.currency} {exp.amount} telah dicairkan dari Kas.",
+        category="finance",
+        data={"expense_id": str(exp.id), "amount": str(exp.amount)},
     )
     db.commit()
     db.refresh(exp)

@@ -148,6 +148,55 @@ def deliver_webhook(
     return delivery
 
 
+def emit_event(
+    db: Session,
+    *,
+    organization_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
+    event_type: str,
+    title: str,
+    message: str,
+    category: str = "info",
+    data: dict[str, Any] | None = None,
+    send_http: bool = True,
+) -> int:
+    """Create an in-app notification and dispatch matching active multi-vendor webhooks.
+
+    Failures in external webhook HTTP calls are recorded in webhook_deliveries and never
+    abort the caller's business transaction.
+    """
+    if actor_id is not None:
+        notify_user(
+            db,
+            organization_id=organization_id,
+            recipient_id=actor_id,
+            title=title,
+            body=message,
+            category=category,
+        )
+
+    endpoints = db.scalars(
+        select(WebhookEndpoint).where(
+            WebhookEndpoint.organization_id == organization_id,
+            WebhookEndpoint.is_active.is_(True),
+        )
+    ).all()
+    dispatched = 0
+    for ep in endpoints:
+        events = ep.events or []
+        if "*" in events or event_type in events:
+            deliver_webhook(
+                db,
+                endpoint=ep,
+                event_type=event_type,
+                message=f"{title}: {message}",
+                data=data or {},
+                send_http=send_http,
+            )
+            dispatched += 1
+    return dispatched
+
+
 class WebhookCreate(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     provider: str = Field(default="generic")

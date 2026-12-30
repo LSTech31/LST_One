@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.core.errors import BusinessRuleError, NotFoundError
 from app.core.validators import validate_currency_value, validate_email_value
 from app.platform.audit import record_audit
+from app.modules.webhooks import emit_event
 from app.platform.deps import AuthContext, require_permissions
 
 
@@ -293,6 +294,16 @@ def approve_leave(
         action="hr.leave.approve",
         resource_type="leave_request",
         resource_id=lr.id,
+    )
+    emit_event(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        event_type="hr.leave.approved",
+        title=f"Cuti Disetujui ({lr.leave_type})",
+        message=f"Periode cuti {lr.start_date} s/d {lr.end_date} telah disetujui.",
+        category="hr",
+        data={"leave_id": str(lr.id), "start_date": str(lr.start_date), "end_date": str(lr.end_date)},
     )
     db.commit()
     db.refresh(lr)
