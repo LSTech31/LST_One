@@ -3,9 +3,9 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, select
+from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.base import Base, GUID, MoneyType, QuantityType, TimestampMixin, new_uuid, to_money
@@ -41,7 +41,10 @@ class Product(Base, TimestampMixin):
     )
     sku: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    unit_of_measure: Mapped[str] = mapped_column(String(32), default="unit", nullable=False)
+    category_name: Mapped[str] = mapped_column(String(80), default="Umum", nullable=False)
+    unit_of_measure: Mapped[str] = mapped_column(String(32), default="pcs", nullable=False)
+    min_stock: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    location: Mapped[str] = mapped_column(String(120), default="-", nullable=False)
     unit_cost: Mapped[Decimal] = mapped_column(MoneyType, default=Decimal("0.0000"), nullable=False)
     sale_price: Mapped[Decimal] = mapped_column(MoneyType, default=Decimal("0.0000"), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), default="USD", nullable=False)
@@ -92,6 +95,26 @@ class StockMovement(Base, TimestampMixin):
 
 
 # --- Cross-domain application contract ---
+
+
+def ensure_default_warehouse(db: Session, organization_id: uuid.UUID) -> Warehouse:
+    wh = db.scalar(
+        select(Warehouse)
+        .where(Warehouse.organization_id == organization_id)
+        .order_by(Warehouse.created_at.asc())
+        .limit(1)
+    )
+    if wh is None:
+        wh = Warehouse(
+            organization_id=organization_id,
+            code="WH-MAIN",
+            name="Gudang Utama",
+            location="Kantor Pusat",
+            status="active",
+        )
+        db.add(wh)
+        db.flush()
+    return wh
 
 
 def get_stock_on_hand(
@@ -167,7 +190,11 @@ class ProductCreate(BaseModel):
     sku: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=200)
     category_id: uuid.UUID | None = None
-    unit_of_measure: str = "unit"
+    category_name: str = Field(default="Umum", min_length=1, max_length=80)
+    unit_of_measure: str = "pcs"
+    min_stock: int = Field(default=5, ge=0)
+    location: str = Field(default="-", max_length=120)
+    initial_quantity: Decimal = Field(default=Decimal("0"), ge=0)
     unit_cost: Decimal = Field(default=Decimal("0"), ge=0)
     sale_price: Decimal = Field(default=Decimal("0"), ge=0)
     currency: str = Field(default="USD", min_length=3, max_length=3)
@@ -178,17 +205,38 @@ class ProductCreate(BaseModel):
         return validate_currency_value(v, required=True) or "USD"
 
 
+class ProductUpdate(BaseModel):
+    sku: str | None = Field(default=None, min_length=1, max_length=64)
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    category_name: str | None = Field(default=None, min_length=1, max_length=80)
+    unit_of_measure: str | None = Field(default=None, min_length=1, max_length=32)
+    min_stock: int | None = Field(default=None, ge=0)
+    location: str | None = Field(default=None, max_length=120)
+    unit_cost: Decimal | None = Field(default=None, ge=0)
+    sale_price: Decimal | None = Field(default=None, ge=0)
+    status: str | None = None
+
+
 class ProductOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     organization_id: uuid.UUID
     sku: str
     name: str
+    category_name: str
     unit_of_measure: str
+    min_stock: int
+    location: str
     unit_cost: Decimal
     sale_price: Decimal
     currency: str
     status: str
+
+
+class QuickStockAdjustIn(BaseModel):
+    delta: Decimal
+    warehouse_id: uuid.UUID | None = None
+    reason: str | None = None
 
 
 class WarehouseCreate(BaseModel):
@@ -255,18 +303,119 @@ def create_product(
 ) -> Product:
     prod = Product(
         organization_id=ctx.organization.id,
-        sku=payload.sku.strip(),
+        sku=payload.sku.strip().upper(),
         name=payload.name.strip(),
         category_id=payload.category_id,
-        unit_of_measure=payload.unit_of_measure,
+        category_name=payload.category_name.strip() or "Umum",
+        unit_of_measure=payload.unit_of_measure.strip() or "pcs",
+        min_stock=payload.min_stock,
+        location=payload.location.strip() or "-",
         unit_cost=to_money(payload.unit_cost),
         sale_price=to_money(payload.sale_price),
         currency=payload.currency.upper(),
     )
     db.add(prod)
+    db.flush()
+
+    if payload.initial_quantity > 0:
+        wh = ensure_default_warehouse(db, ctx.organization.id)
+        record_stock_movement(
+            db,
+            organization_id=ctx.organization.id,
+            actor_id=ctx.user.id,
+            product_id=prod.id,
+            warehouse_id=wh.id,
+            movement_type="in",
+            quantity=payload.initial_quantity,
+            unit_cost=prod.unit_cost,
+            reference_type="opening_stock",
+            reason="Stok awal barang baru",
+        )
+
     db.commit()
     db.refresh(prod)
     return prod
+
+
+@router.patch("/products/{product_id}", response_model=ProductOut)
+def update_product(
+    product_id: uuid.UUID,
+    payload: ProductUpdate,
+    ctx: AuthContext = Depends(require_permissions("inventory.write")),
+    db: Session = Depends(get_db),
+) -> Product:
+    prod = db.scalar(
+        select(Product).where(
+            Product.id == product_id, Product.organization_id == ctx.organization.id
+        )
+    )
+    if not prod:
+        raise NotFoundError("Product", product_id)
+    data = payload.model_dump(exclude_unset=True)
+    if "sku" in data and data["sku"]:
+        data["sku"] = data["sku"].strip().upper()
+    if "unit_cost" in data and data["unit_cost"] is not None:
+        data["unit_cost"] = to_money(data["unit_cost"])
+    if "sale_price" in data and data["sale_price"] is not None:
+        data["sale_price"] = to_money(data["sale_price"])
+    for k, v in data.items():
+        setattr(prod, k, v)
+    record_audit(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        action="inventory.product.update",
+        resource_type="product",
+        resource_id=prod.id,
+    )
+    db.commit()
+    db.refresh(prod)
+    return prod
+
+
+@router.post("/products/{product_id}/adjust", response_model=StockMovementOut)
+def quick_adjust_stock(
+    product_id: uuid.UUID,
+    payload: QuickStockAdjustIn,
+    ctx: AuthContext = Depends(require_permissions("inventory.write")),
+    db: Session = Depends(get_db),
+) -> StockMovement:
+    prod = db.scalar(
+        select(Product).where(
+            Product.id == product_id, Product.organization_id == ctx.organization.id
+        )
+    )
+    if not prod:
+        raise NotFoundError("Product", product_id)
+    if payload.warehouse_id:
+        wh = db.scalar(
+            select(Warehouse).where(
+                Warehouse.id == payload.warehouse_id,
+                Warehouse.organization_id == ctx.organization.id,
+            )
+        )
+        if not wh:
+            raise NotFoundError("Warehouse", payload.warehouse_id)
+    else:
+        wh = ensure_default_warehouse(db, ctx.organization.id)
+
+    mtype = "in" if payload.delta > 0 else "out"
+    qty = abs(payload.delta)
+    movement = record_stock_movement(
+        db,
+        organization_id=ctx.organization.id,
+        actor_id=ctx.user.id,
+        product_id=prod.id,
+        warehouse_id=wh.id,
+        movement_type=mtype,
+        quantity=qty,
+        unit_cost=prod.unit_cost,
+        reference_type="quick_adjust",
+        reason=payload.reason or ("Stok masuk" if mtype == "in" else "Stok keluar"),
+    )
+    db.commit()
+    db.refresh(movement)
+    return movement
 
 
 @router.get("/warehouses", response_model=list[WarehouseOut])
@@ -348,30 +497,73 @@ def create_movement(
 
 @router.get("/valuation")
 def inventory_valuation(
+    search: str | None = Query(default=None),
+    category: str | None = Query(default=None),
     ctx: AuthContext = Depends(require_permissions("inventory.read")),
     db: Session = Depends(get_db),
 ) -> dict:
     products = list(
-        db.scalars(select(Product).where(Product.organization_id == ctx.organization.id)).all()
+        db.scalars(
+            select(Product)
+            .where(Product.organization_id == ctx.organization.id)
+            .order_by(Product.name)
+        ).all()
     )
     items = []
     total_value = Decimal("0.0000")
+    total_stock = Decimal("0.0000")
+    low_stock_count = 0
+    categories_set: set[str] = set()
+
+    q = (search or "").strip().lower()
+    cat_filter = (category or "").strip()
+
     for p in products:
+        categories_set.add(p.category_name or "Umum")
         qty = get_stock_on_hand(db, organization_id=ctx.organization.id, product_id=p.id)
         val = to_money(qty * to_money(p.unit_cost))
+        is_low = qty <= Decimal(p.min_stock)
         total_value += val
+        total_stock += qty
+        if is_low:
+            low_stock_count += 1
+
+        if cat_filter and (p.category_name or "Umum") != cat_filter:
+            continue
+        if q and not (
+            q in p.name.lower()
+            or q in p.sku.lower()
+            or q in (p.location or "").lower()
+            or q in (p.category_name or "").lower()
+        ):
+            continue
+
         items.append(
             {
                 "product_id": str(p.id),
                 "sku": p.sku,
                 "name": p.name,
+                "category_name": p.category_name or "Umum",
+                "unit_of_measure": p.unit_of_measure,
+                "min_stock": p.min_stock,
+                "location": p.location or "-",
                 "on_hand": str(qty),
+                "is_low_stock": is_low,
                 "unit_cost": str(p.unit_cost),
+                "sale_price": str(p.sale_price),
+                "currency": p.currency,
                 "total_value": str(val),
+                "status": p.status,
             }
         )
+
     return {
         "currency": ctx.organization.base_currency,
+        "total_items": len(products),
+        "total_stock": str(total_stock),
+        "low_stock_count": low_stock_count,
+        "total_categories": len(categories_set),
+        "categories": sorted(categories_set),
         "total_value": str(total_value),
         "items": items,
     }
