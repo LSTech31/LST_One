@@ -174,6 +174,8 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=200)
     status: str | None = None
     role_ids: list[uuid.UUID] | None = None
+    branch_id: uuid.UUID | None = None
+    department_id: uuid.UUID | None = None
 
 
 class UserOut(BaseModel):
@@ -182,6 +184,10 @@ class UserOut(BaseModel):
     full_name: str
     status: str
     roles: list[str] = Field(default_factory=list)
+    branch_id: uuid.UUID | None = None
+    branch_name: str | None = None
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
     last_login_at: datetime | None = None
 
 

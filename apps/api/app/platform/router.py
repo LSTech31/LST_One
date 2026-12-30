@@ -450,28 +450,50 @@ def create_department(
     return dept
 
 
+def _serialize_user(db: Session, user: User, org_id: uuid.UUID, membership: Membership | None = None) -> UserOut:
+    if membership is None:
+        membership = db.scalar(
+            select(Membership).where(
+                Membership.user_id == user.id, Membership.organization_id == org_id
+            )
+        )
+    branch_name = None
+    dept_name = None
+    if membership and membership.branch_id:
+        b = db.get(Branch, membership.branch_id)
+        branch_name = b.name if b else None
+    if membership and membership.department_id:
+        d = db.get(Department, membership.department_id)
+        dept_name = d.name if d else None
+    return UserOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        status=membership.status if membership else user.status,
+        roles=_role_names(db, user.id, org_id),
+        branch_id=membership.branch_id if membership else None,
+        branch_name=branch_name,
+        department_id=membership.department_id if membership else None,
+        department_name=dept_name,
+        last_login_at=user.last_login_at,
+    )
+
+
 @router.get("/users", response_model=list[UserOut])
 def list_users(
+    branch_id: uuid.UUID | None = None,
     ctx: AuthContext = Depends(require_permissions("users.read")),
     db: Session = Depends(get_db),
 ) -> list[UserOut]:
-    users = db.scalars(
-        select(User)
+    stmt = (
+        select(User, Membership)
         .join(Membership, Membership.user_id == User.id)
         .where(Membership.organization_id == ctx.organization.id)
-        .order_by(User.full_name)
-    ).all()
-    return [
-        UserOut(
-            id=u.id,
-            email=u.email,
-            full_name=u.full_name,
-            status=u.status,
-            roles=_role_names(db, u.id, ctx.organization.id),
-            last_login_at=u.last_login_at,
-        )
-        for u in users
-    ]
+    )
+    if branch_id:
+        stmt = stmt.where(Membership.branch_id == branch_id)
+    rows = db.execute(stmt.order_by(User.full_name)).all()
+    return [_serialize_user(db, u, ctx.organization.id, m) for u, m in rows]
 
 
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -518,14 +540,7 @@ def create_user(
         metadata={"email": email},
     )
     db.commit()
-    return UserOut(
-        id=user.id,
-        email=user.email,
-        full_name=user.full_name,
-        status=user.status,
-        roles=_role_names(db, user.id, ctx.organization.id),
-        last_login_at=user.last_login_at,
-    )
+    return _serialize_user(db, user, ctx.organization.id)
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
@@ -550,6 +565,10 @@ def update_user(
     if payload.status is not None:
         user.status = payload.status
         membership.status = payload.status
+    if payload.branch_id is not None:
+        membership.branch_id = payload.branch_id
+    if payload.department_id is not None:
+        membership.department_id = payload.department_id
     if payload.role_ids is not None:
         for existing in db.scalars(
             select(UserRole).where(
@@ -573,14 +592,7 @@ def update_user(
         resource_id=user.id,
     )
     db.commit()
-    return UserOut(
-        id=user.id,
-        email=user.email,
-        full_name=user.full_name,
-        status=user.status,
-        roles=_role_names(db, user.id, ctx.organization.id),
-        last_login_at=user.last_login_at,
-    )
+    return _serialize_user(db, user, ctx.organization.id, membership)
 
 
 @router.get("/permissions")

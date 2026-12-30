@@ -69,6 +69,12 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Sistem",
     items: [
       {
+        href: "/users",
+        title: "Pengguna & Site",
+        icon: "customers",
+        permission: "users.read",
+      },
+      {
         href: "/settings",
         title: "Pengaturan",
         icon: "settings",

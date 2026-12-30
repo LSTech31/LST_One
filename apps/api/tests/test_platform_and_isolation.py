@@ -231,3 +231,62 @@ def test_webhooks_multi_vendor_and_notifications(client: TestClient):
     assert client.delete(f"/api/v1/webhooks/{ep_id}", headers=h).status_code == 204
 
 
+def test_multi_site_user_management(client: TestClient):
+    reg = _register(client, "MultiSite Corp", "owner@multisite.test")
+    h = {"Authorization": f"Bearer {reg['access_token']}"}
+
+    # Create a second site/branch
+    site = client.post(
+        "/api/v1/branches",
+        headers=h,
+        json={"code": "SBY", "name": "Site Surabaya", "city": "Surabaya", "country": "Indonesia"},
+    )
+    assert site.status_code == 201, site.text
+    site_id = site.json()["id"]
+
+    roles = client.get("/api/v1/roles", headers=h).json()
+    ops_role_id = next(r["id"] for r in roles if r["name"] == "Operations Manager")
+
+    # Create a dedicated user for Site Surabaya
+    u = client.post(
+        "/api/v1/users",
+        headers=h,
+        json={
+            "full_name": "Admin Surabaya",
+            "email": "sby.admin@multisite.test",
+            "password": "SitePassword123!",
+            "role_ids": [ops_role_id],
+            "branch_id": site_id,
+        },
+    )
+    assert u.status_code == 201, u.text
+    assert u.json()["branch_id"] == site_id
+    assert u.json()["branch_name"] == "Site Surabaya"
+
+    # Filter users by branch_id
+    filtered = client.get(f"/api/v1/users?branch_id={site_id}", headers=h)
+    assert filtered.status_code == 200
+    assert len(filtered.json()) == 1
+    assert filtered.json()[0]["email"] == "sby.admin@multisite.test"
+
+    # New site user can log in independently
+    login_u = client.post(
+        "/api/v1/auth/login",
+        json={"email": "sby.admin@multisite.test", "password": "SitePassword123!"},
+    )
+    assert login_u.status_code == 200
+    assert "Operations Manager" in login_u.json()["user"]["roles"]
+
+    # Deactivate user -> login blocked
+    deact = client.patch(f"/api/v1/users/{u.json()['id']}", headers=h, json={"status": "disabled"})
+    assert deact.status_code == 200
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "sby.admin@multisite.test", "password": "SitePassword123!"},
+        ).status_code
+        == 403
+    )
+
+
+
